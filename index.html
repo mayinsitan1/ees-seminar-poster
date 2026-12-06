@@ -32,7 +32,7 @@
         <li class="stage" id="step-2" data-state="locked">
           <h3><span class="step-number" aria-hidden="true">2</span>导出审批表</h3>
           <div class="step-body" hidden>
-            <p>审批通过后，从 USC 导出《中山大学讲座论坛审批表》PDF，上传后核对审批状态。</p>
+            <p>请上传 USC 导出的《中山大学讲座论坛审批表》PDF。「主办单位终审意见」需明确写有「同意举办」。</p>
             <div class="actions">
               <label class="button primary" for="approval-pdf" tabindex="0" id="approval-button">上传审批表 PDF</label>
               <input class="visually-hidden" type="file" id="approval-pdf" accept="application/pdf,.pdf" tabindex="-1">
@@ -149,11 +149,11 @@
   </main>
   <dialog id="approval-incomplete" aria-labelledby="incomplete-title" aria-describedby="incomplete-message">
     <h2 id="incomplete-title">审批还没有完成</h2>
-    <p id="incomplete-message">请等审批完成后再制作海报。</p>
+    <p id="incomplete-message">请等「主办单位终审意见」显示「同意举办」后，重新导出审批表。</p>
     <form method="dialog">
       <button class="button primary" autofocus>我知道了</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=1.0.5"></script>
+  <script type="module" src="./app.js?v=1.0.6"></script>
 </body>
 </html>

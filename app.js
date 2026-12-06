@@ -1,5 +1,5 @@
 import { PAGE, makePoster, getFont, exportPoster } from './poster.js?v=1.0.3';
-import { verifyApproval, compareApproval } from './approval.js?v=1.0.1';
+import { verifyApproval, compareApproval } from './approval.js?v=1.0.6';
 import { prepareMobileDownloads, createMobilePdfLinks } from './pdf-download.js?v=1.0.2';
 
 const form = document.querySelector('#poster-form');
@@ -494,7 +494,7 @@ async function acceptApproval(file) {
     if (verified.topicSummary && !verified.fields.abstract) parts.push('审批表的讲座内容供填写摘要时参考：' + verified.topicSummary);
     summary.textContent = parts.join(' ');
     summary.hidden = false;
-    gateStatus('已识别审批完成字样' + (verified.serial ? '，流水号 ' + verified.serial : '') + '。', true);
+    gateStatus('主办单位终审意见：同意举办' + (verified.serial ? '，流水号 ' + verified.serial : '') + '。', true);
   } catch (error) {
     if (attempt !== approvalEpoch) return;
     approval = undefined;

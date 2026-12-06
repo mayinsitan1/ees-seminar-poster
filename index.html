@@ -6,11 +6,14 @@
   <meta name="theme-color" content="#f5f5ef">
   <meta name="description" content="制作中山大学生态与进化系列讲座 Alpha 和 Beta 的矢量 PDF 海报。">
   <title>生态与进化系列讲座信息发布助手</title>
-  <link rel="stylesheet" href="./style.css?v=1.0.3">
+  <link rel="stylesheet" href="./style.css?v=1.0.5">
 </head>
 <body>
   <header class="masthead">
-    <h1>生态与进化系列讲座<span>信息发布助手</span></h1>
+    <div>
+      <h1>生态与进化系列讲座<span>信息发布助手</span></h1>
+      <p class="masthead-hint">建议在电脑上打开。</p>
+    </div>
     <p class="release-label">版本 1.0</p>
   </header>
   <main class="workflow-wrap" aria-labelledby="workflow-title">
@@ -97,14 +100,15 @@
                     <label class="wide">主办方 <input name="organizers" maxlength="130" value="中山大学生态学院"></label>
                   </div>
                 </section>
-                <a class="mobile-preview" href="#preview">查看海报预览</a>
+                <a class="mobile-preview desktop-preview" href="#preview">查看海报预览</a>
               </form>
               <aside class="preview" id="preview" aria-labelledby="preview-title">
-                <div class="preview-head">
+                <div class="preview-head desktop-preview">
                   <h2 id="preview-title">海报预览</h2>
                   <span class="preview-format">A1 · 594 × 841 mm</span>
                 </div>
-                <div class="proof"><div id="art" aria-label="海报预览" role="img"></div></div>
+                <h2 class="mobile-export-title" id="mobile-export-title">生成 PDF</h2>
+                <div class="proof desktop-preview"><div id="art" aria-label="海报预览" role="img"></div></div>
                 <p id="layout-message" class="notice" role="status" hidden></p>
                 <p id="approval-diff" class="notice" role="status" hidden></p>
                 <p id="asset-status" class="notice" role="status">正在加载常用排版资源，可先继续填表。</p>
@@ -126,7 +130,7 @@
               <p id="success" role="status">PDF 已生成</p>
               <div class="actions">
                 <a id="download" class="button primary">下载 PDF</a>
-                <a id="open-pdf" class="button quiet" target="_blank" rel="noopener">预览 PDF</a>
+                <a id="open-pdf" class="button quiet desktop-preview" target="_blank" rel="noopener">预览 PDF</a>
                 <button type="button" id="share" class="button quiet" hidden>保存或分享 PDF</button>
               </div>
               <p id="wechat-help" hidden>微信里可先试「保存或分享 PDF」，也可点「预览 PDF」使用系统保存菜单。如果仍打不开，可复制文字草稿链接，在系统浏览器中重新生成。</p>
@@ -150,6 +154,6 @@
       <button class="button primary" autofocus>我知道了</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=1.0.4"></script>
+  <script type="module" src="./app.js?v=1.0.5"></script>
 </body>
 </html>

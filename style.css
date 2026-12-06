@@ -6,6 +6,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system
 h1,h2,p{margin:0}
 h1{font-size:clamp(1.8rem,3.7vw,3.3rem);font-weight:680;letter-spacing:-.055em;line-height:1.16;margin:0}
 h1 span{display:inline-block;margin-left:.32em;font-weight:420}
+.masthead-hint{margin:5px 0 0;color:var(--muted);font-size:.9rem}
 .release-label{margin-bottom:1px;color:var(--deep);font-size:.875rem;font-weight:650;white-space:nowrap}
 h2{font-size:1.1rem;line-height:1.3}
 .workspace{max-width:1300px;margin:auto;padding:25px 24px 50px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:25px;align-items:start}
@@ -50,6 +51,10 @@ button:disabled{opacity:.55;cursor:wait}
 .notice{margin-top:9px;padding:8px 10px;border-radius:6px;background:#fff1d8;color:#694218;font-size:.9rem}
 .footnote{margin-top:11px}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.mobile-export-title,.mobile-layout .desktop-preview{display:none}
+.mobile-layout .mobile-export-title{display:block;margin:0 0 8px}
+.mobile-layout .workspace{display:block}
+.mobile-layout .preview{position:static}
 .mobile-preview{display:none}
 @media(max-width:770px){
   .masthead{padding:18px 15px 21px}

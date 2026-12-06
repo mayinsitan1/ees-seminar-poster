@@ -13,7 +13,14 @@ const exportButton = byId('export');
 const defaults = { series: 'Beta', paper: 'A1', organizers: '中山大学生态学院' };
 const svgNS = 'http://www.w3.org/2000/svg';
 const fromWeChat = /MicroMessenger/i.test(navigator.userAgent);
-const onMobile = fromWeChat || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const mobileLayout = /Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const onMobile = fromWeChat || mobileLayout;
+if (mobileLayout) {
+  document.documentElement.classList.add('mobile-layout');
+  byId('preview').setAttribute('aria-labelledby', 'mobile-export-title');
+  byId('wechat-help').textContent = '微信里可试「下载 PDF」或「保存或分享 PDF」，保存后在手机文件中打开检查。如果仍无法保存，可复制文字草稿链接，在系统浏览器中重新生成。';
+}
 let photo = '';
 let assets;
 let assetLoad;
@@ -137,7 +144,7 @@ function render() {
   diffNotice.hidden = !differences.length;
   diffNotice.textContent = differences.length ? '与审批表不同：' + differences.map(change => change.label).join('、') : '';
   const layout = makePoster(data, (fullFont?.typeface || typeface).measure, template);
-  draw(data, layout);
+  if (!mobileLayout) draw(data, layout);
   reportLayout(layout);
 }
 
@@ -212,7 +219,7 @@ function loadScript(filename) {
 }
 
 function addPreviewFont(fontBuffer) {
-  if (typeof FontFace !== 'function') return;
+  if (mobileLayout || typeof FontFace !== 'function') return;
   const previewFont = new FontFace('Poster', fontBuffer);
   previewFont.load().then(loaded => document.fonts.add(loaded)).catch(console.error);
 }
@@ -363,10 +370,12 @@ async function generate(event) {
     // Use a normal navigation so the service worker can serve the attachment.
     if (links) download.removeAttribute('download');
     else download.download = name;
-    byId('open-pdf').href = links?.inline || previousUrl;
+    if (!mobileLayout) byId('open-pdf').href = links?.inline || previousUrl;
     byId('wechat-help').hidden = !fromWeChat;
     byId('continue').hidden = !fromWeChat;
-    byId('success').textContent = 'PDF 已生成，可以下载。';
+    byId('success').textContent = mobileLayout
+      ? 'PDF 已生成，请下载后打开检查。'
+      : 'PDF 已生成，可以下载。';
     result.hidden = false;
     byId('share').hidden = true;
     if (typeof File === 'function' && typeof navigator.canShare === 'function') {
@@ -548,7 +557,11 @@ byId('share').addEventListener('click', async () => {
   try {
     await navigator.share({ files: [exported] });
   } catch (error) {
-    if (error.name !== 'AbortError') byId('success').textContent = '系统分享未完成，请试用下载或预览 PDF。';
+    if (error.name !== 'AbortError') {
+      byId('success').textContent = mobileLayout
+        ? '系统分享未完成，请试用下载 PDF。'
+        : '系统分享未完成，请试用下载或预览 PDF。';
+    }
   }
 });
 byId('continue').addEventListener('click', copyDraft);

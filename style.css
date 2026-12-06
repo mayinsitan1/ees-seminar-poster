@@ -38,8 +38,7 @@ button:disabled{opacity:.55;cursor:wait}
 .text-button{border:0;background:none;color:var(--deep);text-decoration:underline;font:inherit;cursor:pointer;padding:7px 4px}
 .preview{position:sticky;top:14px;min-width:0}
 .preview-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:13px}
-.paper{display:flex;align-items:center;gap:7px}
-.paper select{width:auto;margin:0;padding-right:27px;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23195143' stroke-width='1.5'/%3E%3C/svg%3E") right 9px center/11px no-repeat;font-size:.875rem}
+.preview-format{color:var(--muted);font-size:.875rem}
 .proof{background:#e4ebe3;border:1px solid #d9e1d7;padding:13px;display:grid;place-items:center}
 #art{width:min(100%,calc((100vh - 245px)/1.4142));min-width:min(100%,210px);aspect-ratio:1/1.41421356;background:#fcfaf5;box-shadow:0 4px 12px #22352a2b}
 #art svg{display:block;width:100%;height:auto;font-family:Poster,Georgia,"Songti SC",serif}

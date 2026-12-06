@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f5ef">
   <meta name="description" content="制作中山大学生态与进化系列讲座 Alpha 和 Beta 的矢量 PDF 海报。">
   <title>生态与进化系列讲座信息发布助手</title>
-  <link rel="stylesheet" href="./style.css?v=1.0">
+  <link rel="stylesheet" href="./style.css?v=1.0.3">
 </head>
 <body>
   <header class="masthead">
@@ -99,15 +99,7 @@
               <aside class="preview" id="preview" aria-labelledby="preview-title">
                 <div class="preview-head">
                   <h2 id="preview-title">海报预览</h2>
-                  <label class="paper">印刷尺寸
-                    <select name="paper" form="poster-form">
-                      <option value="A0">A0 · 841 × 1189 mm</option>
-                      <option value="A1" selected>A1 · 594 × 841 mm</option>
-                      <option value="A2">A2 · 420 × 594 mm</option>
-                      <option value="A3">A3 · 297 × 420 mm</option>
-                      <option value="A4">A4 · 210 × 297 mm</option>
-                    </select>
-                  </label>
+                  <span class="preview-format">A1 · 594 × 841 mm</span>
                 </div>
                 <div class="proof"><div id="art" aria-label="海报预览" role="img"></div></div>
                 <p id="layout-message" class="notice" role="status" hidden></p>
@@ -155,6 +147,6 @@
       <button class="button primary" autofocus>我知道了</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=1.0.2"></script>
+  <script type="module" src="./app.js?v=1.0.3"></script>
 </body>
 </html>

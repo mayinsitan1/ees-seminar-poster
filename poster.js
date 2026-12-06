@@ -1,5 +1,5 @@
 export const PAGE = { width: 600, height: 600 * Math.SQRT2 };
-export const PAPER = { A0: [841, 1189], A1: [594, 841], A2: [420, 594], A3: [297, 420], A4: [210, 297] };
+const A1_MM = [594, 841];
 
 const FOOTER_TOP = 692;
 const themes = {
@@ -257,7 +257,7 @@ export async function exportPoster(data, layout, assets, approval) {
   pdf.registerFontkit(globalThis.fontkit);
   // Keep the complete typeface available for editing and accurate rendering in PDF viewers.
   const font = await pdf.embedFont(assets.font, { subset: false });
-  const [mmW, mmH] = (PAPER[data.paper] || PAPER.A1);
+  const [mmW, mmH] = A1_MM;
   const page = pdf.addPage([mmW * 72 / 25.4, mmH * 72 / 25.4]);
   const scale = page.getWidth() / PAGE.width;
   const pdfY = top => page.getHeight() - top * scale;

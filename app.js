@@ -1,4 +1,4 @@
-import { PAGE, PAPER, makePoster, getFont, exportPoster } from './poster.js?v=1.0.1';
+import { PAGE, makePoster, getFont, exportPoster } from './poster.js?v=1.0.3';
 import { verifyApproval, compareApproval } from './approval.js?v=1.0.1';
 import { prepareMobileDownloads, createMobilePdfLinks } from './pdf-download.js?v=1.0.2';
 
@@ -89,7 +89,6 @@ function populate(data, sourcePhoto) {
     const entry = data[field.name];
     const value = typeof entry === 'string' ? entry : defaults[field.name] || '';
     if (field.type === 'radio') field.checked = field.value === value;
-    else if (field.name === 'paper') field.value = Object.prototype.hasOwnProperty.call(PAPER, value) ? value : 'A1';
     else field.value = field.maxLength > 0 ? value.slice(0, field.maxLength) : value;
   }
   byId('photo').value = '';
@@ -254,7 +253,7 @@ async function acceptPhoto(file) {
 
 function filename(data) {
   const name = data.title.replace(/[\\/:*?"<>|\n]+/g, ' ').slice(0, 48);
-  return `生态与进化-${data.series}-第${data.issue}讲-${name}-${data.paper}.pdf`;
+  return `生态与进化-${data.series}-第${data.issue}讲-${name}-A1.pdf`;
 }
 
 async function generate(event) {

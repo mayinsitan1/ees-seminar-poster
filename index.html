@@ -19,7 +19,8 @@
   <main class="workflow-wrap" aria-labelledby="workflow-title">
     <div class="card workflow">
       <h2 id="workflow-title">讲座信息发布流程</h2>
-      <ol class="stages" role="list">
+      <p id="local-file-help" class="notice" hidden>当前打开的是本地 HTML 文件。请<a href="https://mayinsitan1.github.io/ees-seminar-poster/">打开正式网页</a>继续填写。</p>
+      <ol class="stages" id="workflow-stages" role="list">
         <li class="stage" id="step-1" data-state="active">
           <h3><span class="step-number" aria-hidden="true">1</span>填报讲座申请</h3>
           <div class="step-body">
@@ -160,6 +161,16 @@
       <button class="button primary" autofocus>我知道了</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=1.0.9"></script>
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('local-file-help').hidden = false;
+      document.getElementById('workflow-stages').hidden = true;
+    } else {
+      const app = document.createElement('script');
+      app.type = 'module';
+      app.src = './app.js?v=1.0.9';
+      document.head.append(app);
+    }
+  </script>
 </body>
 </html>

@@ -28,8 +28,10 @@ let photo = '';
 let assets;
 let assetLoad;
 const scriptLoads = new Map();
+const extraFonts = new Map();
 let typeface;
-let fullFont;
+let previewTypeface;
+let generating = false;
 let exported;
 let previousUrl;
 let pdfLinks;
@@ -47,6 +49,10 @@ const stages = [1, 2, 3, 4].map(number => byId('step-' + number));
 
 function approvalStepComplete() {
   return confirmApplication.checked && !!approval;
+}
+
+function updateExportButton() {
+  exportButton.disabled = generating || (mobileLayout ? !approvalStepComplete() : !assets);
 }
 
 function updateWorkflow(scrollToNext = false) {
@@ -67,6 +73,7 @@ function updateWorkflow(scrollToNext = false) {
     stage.querySelector('.step-body').hidden = !allowed;
     stage.querySelector('.step-completed').hidden = !done;
   });
+  updateExportButton();
   if (next) next.scrollIntoView({ block: 'nearest' });
 }
 
@@ -200,15 +207,15 @@ function reportLayout(layout) {
 }
 
 function render() {
-  if (!assets) return;
-  const data = snapshot();
-  const template = ![data.title, data.speakerName, data.abstract, data.photo, data.bio].some(Boolean);
   const diffNotice = byId('approval-diff');
+  const data = snapshot();
   const differences = approval ? compareApproval(data, approval).changes.filter(change => change.actual !== '未填写') : [];
   diffNotice.hidden = !differences.length;
   diffNotice.textContent = differences.length ? '与审批表不同：' + differences.map(change => change.label).join('、') : '';
-  const layout = makePoster(data, (fullFont?.typeface || typeface).measure, template);
-  if (!mobileLayout) draw(data, layout);
+  if (!assets || mobileLayout) return;
+  const template = ![data.title, data.speakerName, data.abstract, data.photo, data.bio].some(Boolean);
+  const layout = makePoster(data, (previewTypeface || typeface).measure, template);
+  draw(data, layout);
   reportLayout(layout);
 }
 
@@ -224,6 +231,7 @@ function releasePdf() {
 
 function changed() {
   result.hidden = true;
+  if (mobileLayout) notice.hidden = true;
   releasePdf();
   pdfLinks = undefined;
   if (previousUrl) {
@@ -238,7 +246,7 @@ function changed() {
   frame = requestAnimationFrame(render);
 }
 
-async function fetchAsset(path, method, timeout = 45000) {
+async function fetchAsset(path, method, timeout = mobileLayout ? 90000 : 45000) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   let timer;
   try {
@@ -264,7 +272,7 @@ function loadScript(filename) {
   const loading = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = new URL('./assets/' + filename, import.meta.url);
-    const timer = setTimeout(failed, 45000);
+    const timer = setTimeout(failed, mobileLayout ? 90000 : 45000);
     function failed() {
       clearTimeout(timer);
       script.remove();
@@ -290,7 +298,7 @@ function addPreviewFont(fontBuffer) {
 
 async function loadAssets() {
   const [fontBuffer, Alpha, Beta] = await Promise.all([
-    fetchAsset('poster-common.ttf', 'arrayBuffer'),
+    fetchAsset(mobileLayout ? 'poster-mobile.ttf' : 'poster-common.ttf', 'arrayBuffer'),
     fetchAsset('seal-Alpha.json', 'json'),
     fetchAsset('seal-Beta.json', 'json'),
     loadScript('pdf-lib.min.js'),
@@ -299,33 +307,40 @@ async function loadAssets() {
   const font = new Uint8Array(fontBuffer);
   typeface = getFont(font);
   assets = { font, seals: { Alpha, Beta } };
-  exportButton.disabled = false;
+  updateExportButton();
   setStatus('');
   addPreviewFont(fontBuffer);
   render();
 }
 
-async function loadFullFont() {
-  if (!fullFont) {
-    const fontBuffer = await fetchAsset('poster.ttf', 'arrayBuffer', 90000);
-    const font = new Uint8Array(fontBuffer);
-    fullFont = { font, typeface: getFont(font) };
-    addPreviewFont(fontBuffer);
-    render();
+async function loadExtraFont(filename) {
+  if (!extraFonts.has(filename)) {
+    const buffer = await fetchAsset(filename, 'arrayBuffer', 90000);
+    const font = new Uint8Array(buffer);
+    const selected = { font, typeface: getFont(font) };
+    extraFonts.set(filename, selected);
+    if (!mobileLayout) {
+      previewTypeface = selected.typeface;
+      addPreviewFont(buffer);
+      render();
+    }
   }
-  return fullFont;
+  return extraFonts.get(filename);
 }
 
 function preparePoster() {
-  if (assets || assetLoad) return;
+  if (assets) return Promise.resolve(true);
+  if (assetLoad) return assetLoad;
   const retry = byId('retry-assets');
   retry.hidden = true;
-  setStatus('正在加载常用排版资源，可先继续填表。');
-  assetLoad = loadAssets().catch(error => {
+  setStatus(mobileLayout ? '正在后台准备排版，可先填写讲座信息。' : '正在加载常用排版资源，可先继续填表。');
+  assetLoad = loadAssets().then(() => true).catch(error => {
     console.error(error);
     setStatus('排版资源未能加载，请点「重试加载」。已填写的信息会保留。');
     retry.hidden = false;
+    return false;
   }).finally(() => { assetLoad = undefined; });
+  return assetLoad;
 }
 
 async function acceptPhoto(file) {
@@ -365,7 +380,7 @@ function filename(data) {
 
 async function generate(event) {
   event.preventDefault();
-  if (!approvalStepComplete() || !assets || exportButton.disabled) return;
+  if (!approvalStepComplete() || exportButton.disabled) return;
   const data = snapshot();
   const firstBlank = inputs.find(field => field.required && !field.value.trim());
   if (firstBlank) {
@@ -388,18 +403,26 @@ async function generate(event) {
     ...comparison.changes.flatMap(change => [change.label, change.actual, change.expected]),
     ...comparison.additions,
   ].join(' ');
-  exportButton.disabled = true;
+  generating = true;
+  updateExportButton();
   exportButton.textContent = '正在生成…';
   setStatus('');
   try {
+    if (!assets) {
+      const ready = preparePoster();
+      setStatus('正在准备排版并生成 PDF，请稍候。');
+      if (!(await ready)) return;
+    }
     let selected = { font: assets.font, typeface };
-    if (selected.typeface.missing(text).length) {
-      setStatus('内容含生僻字，正在补充加载完整字体…');
+    const fallbacks = mobileLayout ? ['poster-common.ttf', 'poster.ttf'] : ['poster.ttf'];
+    for (const filename of fallbacks) {
+      if (!selected.typeface.missing(text).length) break;
+      setStatus('发现常用字库以外的字符，正在补充字库…');
       try {
-        selected = await loadFullFont();
+        selected = await loadExtraFont(filename);
       } catch (error) {
         console.error(error);
-        setStatus('完整字体加载失败，请再次点击「生成三页 PDF」重试。');
+        setStatus('补充字库加载失败，请再次点击「生成三页 PDF」重试。');
         return;
       }
     }
@@ -456,7 +479,8 @@ async function generate(event) {
     console.error(error);
     setStatus('PDF 生成失败，请重试。');
   } finally {
-    exportButton.disabled = false;
+    generating = false;
+    updateExportButton();
     exportButton.textContent = '生成三页 PDF';
   }
 }
@@ -582,7 +606,7 @@ async function acceptApproval(file) {
 
 confirmApplication.addEventListener('change', () => {
   updateWorkflow(true);
-  if (confirmApplication.checked) preparePoster();
+  if (confirmApplication.checked && !mobileLayout) preparePoster();
 });
 
 byId('retry-approval').addEventListener('click', () => {

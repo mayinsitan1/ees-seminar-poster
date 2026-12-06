@@ -1,4 +1,4 @@
-"""Build the fast-loading poster font from the bundled OFL typeface."""
+"""Build compact poster fonts from the bundled OFL typeface."""
 
 from pathlib import Path
 
@@ -6,9 +6,9 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 
-def common_codepoints():
+def common_codepoints(last_lead):
     codepoints = set()
-    for lead in range(0xA1, 0xF8):
+    for lead in range(0xA1, last_lead + 1):
         for trail in range(0xA1, 0xFF):
             pair = bytes([lead, trail]).decode("gb2312", errors="ignore")
             codepoints.update(map(ord, pair))
@@ -25,31 +25,33 @@ def common_codepoints():
     return codepoints
 
 
-def build():
+def build(filename, family, last_lead):
     assets = Path(__file__).resolve().parents[1] / "assets"
     options = subset.Options()
     options.hinting = False
     font = TTFont(assets / "poster.ttf")
     builder = subset.Subsetter(options)
-    builder.populate(unicodes=common_codepoints())
+    builder.populate(unicodes=common_codepoints(last_lead))
     builder.subset(font)
 
     # Keep the source copyright and license, but distinguish this smaller face.
     names = {
-        1: "Seminar Serif Common",
+        1: family,
         2: "Regular",
-        3: "Seminar Serif Common Regular",
-        4: "Seminar Serif Common Regular",
-        6: "SeminarSerifCommon-Regular",
-        16: "Seminar Serif Common",
+        3: f"{family} Regular",
+        4: f"{family} Regular",
+        6: f"{family.replace(' ', '')}-Regular",
+        16: family,
         17: "Regular",
     }
     for record in font["name"].names:
         if record.nameID in names:
             record.string = names[record.nameID]
 
-    font.save(assets / "poster-common.ttf")
+    font.save(assets / filename)
 
 
 if __name__ == "__main__":
-    build()
+    build("poster-common.ttf", "Seminar Serif Common", 0xF7)
+    # GB 2312 level one ends at lead byte 0xD7. Both fonts keep the science symbols.
+    build("poster-mobile.ttf", "Seminar Serif Mobile", 0xD7)

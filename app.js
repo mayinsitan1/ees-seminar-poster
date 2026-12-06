@@ -19,6 +19,7 @@ let assets;
 let assetLoad;
 const scriptLoads = new Map();
 let typeface;
+let fullFont;
 let exported;
 let previousUrl;
 let pdfLinks;
@@ -135,7 +136,7 @@ function render() {
   const differences = approval ? compareApproval(data, approval).changes.filter(change => change.actual !== '未填写') : [];
   diffNotice.hidden = !differences.length;
   diffNotice.textContent = differences.length ? '与审批表不同：' + differences.map(change => change.label).join('、') : '';
-  const layout = makePoster(data, typeface.measure, template);
+  const layout = makePoster(data, (fullFont?.typeface || typeface).measure, template);
   draw(data, layout);
   reportLayout(layout);
 }
@@ -166,10 +167,25 @@ function changed() {
   frame = requestAnimationFrame(render);
 }
 
-async function fetchAsset(path, method) {
-  const response = await fetch('./assets/' + path);
-  if (!response.ok) throw new Error('资源载入失败');
-  return response[method]();
+async function fetchAsset(path, method, timeout = 45000) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer;
+  try {
+    return await Promise.race([
+      fetch('./assets/' + path, controller ? { signal: controller.signal } : {}).then(response => {
+        if (!response.ok) throw new Error('资源载入失败：' + path);
+        return response[method]();
+      }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('排版资源下载超时：' + path));
+          controller?.abort();
+        }, timeout);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function loadScript(filename) {
@@ -177,21 +193,33 @@ function loadScript(filename) {
   const loading = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = new URL('./assets/' + filename, import.meta.url);
-    script.onload = resolve;
-    script.onerror = () => {
+    const timer = setTimeout(failed, 45000);
+    function failed() {
+      clearTimeout(timer);
       script.remove();
       scriptLoads.delete(filename);
-      reject(new Error('无法加载海报排版组件'));
+      reject(new Error('无法加载海报排版组件：' + filename));
+    }
+    script.onload = () => {
+      clearTimeout(timer);
+      resolve();
     };
+    script.onerror = failed;
     document.head.append(script);
   });
   scriptLoads.set(filename, loading);
   return loading;
 }
 
+function addPreviewFont(fontBuffer) {
+  if (typeof FontFace !== 'function') return;
+  const previewFont = new FontFace('Poster', fontBuffer);
+  previewFont.load().then(loaded => document.fonts.add(loaded)).catch(console.error);
+}
+
 async function loadAssets() {
   const [fontBuffer, Alpha, Beta] = await Promise.all([
-    fetchAsset('poster.ttf', 'arrayBuffer'),
+    fetchAsset('poster-common.ttf', 'arrayBuffer'),
     fetchAsset('seal-Alpha.json', 'json'),
     fetchAsset('seal-Beta.json', 'json'),
     loadScript('pdf-lib.min.js'),
@@ -202,21 +230,29 @@ async function loadAssets() {
   assets = { font, seals: { Alpha, Beta } };
   exportButton.disabled = false;
   setStatus('');
+  addPreviewFont(fontBuffer);
   render();
-  if (typeof FontFace === 'function') {
-    const previewFont = new FontFace('Poster', fontBuffer);
-    previewFont.load().then(loaded => document.fonts.add(loaded)).catch(console.error);
+}
+
+async function loadFullFont() {
+  if (!fullFont) {
+    const fontBuffer = await fetchAsset('poster.ttf', 'arrayBuffer', 90000);
+    const font = new Uint8Array(fontBuffer);
+    fullFont = { font, typeface: getFont(font) };
+    addPreviewFont(fontBuffer);
+    render();
   }
+  return fullFont;
 }
 
 function preparePoster() {
   if (assets || assetLoad) return;
   const retry = byId('retry-assets');
   retry.hidden = true;
-  setStatus('正在载入海报排版资源…');
+  setStatus('正在加载常用排版资源，可先继续填表。');
   assetLoad = loadAssets().catch(error => {
     console.error(error);
-    setStatus('排版资源加载失败，请重试。');
+    setStatus('排版资源未能加载，请点「重试加载」。已填写的信息会保留。');
     retry.hidden = false;
   }).finally(() => { assetLoad = undefined; });
 }
@@ -274,21 +310,41 @@ async function generate(event) {
   }
   if (!data.organizers) data.organizers = defaults.organizers;
   const approved = approval;
-  const layout = makePoster(data, typeface.measure);
-  reportLayout(layout);
-  if (layout.problems.length) return;
-  const missing = typeface.missing(layout.items.filter(item => item.type === 'text').map(item => item.value).join(''));
-  if (missing.length) {
-    setStatus('排版字体缺少这些字符，请替换后再生成：' + missing.slice(0, 15).join(' '));
-    return;
-  }
+  const comparison = compareApproval(data, approved);
+  const text = [
+    ...Object.entries(data).filter(([key]) => key !== 'photo').map(([, value]) => value),
+    approved.serial,
+    ...comparison.changes.flatMap(change => [change.label, change.actual, change.expected]),
+    ...comparison.additions,
+  ].join(' ');
   exportButton.disabled = true;
   exportButton.textContent = '正在生成…';
   setStatus('');
   try {
-    const bytes = await exportPoster(data, layout, assets, {
+    let selected = { font: assets.font, typeface };
+    if (selected.typeface.missing(text).length) {
+      setStatus('内容含生僻字，正在补充加载完整字体…');
+      try {
+        selected = await loadFullFont();
+      } catch (error) {
+        console.error(error);
+        setStatus('完整字体加载失败，请再次点击「生成三页 PDF」重试。');
+        return;
+      }
+    }
+
+    const missing = selected.typeface.missing(text);
+    if (missing.length) {
+      setStatus('排版字体缺少这些字符，请替换后再生成：' + missing.slice(0, 15).join(' '));
+      return;
+    }
+    const layout = makePoster(data, selected.typeface.measure);
+    reportLayout(layout);
+    if (layout.problems.length) return;
+    setStatus('');
+    const bytes = await exportPoster(data, layout, { ...assets, font: selected.font }, {
       ...approved,
-      comparison: compareApproval(data, approved),
+      comparison,
     });
     const name = filename(data);
     const blob = new Blob([bytes], { type: 'application/pdf' });
@@ -450,7 +506,10 @@ async function acceptApproval(file) {
   }
 }
 
-confirmApplication.addEventListener('change', () => updateWorkflow(true));
+confirmApplication.addEventListener('change', () => {
+  updateWorkflow(true);
+  if (confirmApplication.checked) preparePoster();
+});
 
 byId('retry-approval').addEventListener('click', () => {
   if (approvalToRetry && confirmApplication.checked) acceptApproval(approvalToRetry);

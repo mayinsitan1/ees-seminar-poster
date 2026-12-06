@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5ef">
+  <meta name="description" content="制作中山大学生态与进化系列讲座 Alpha 和 Beta 的矢量 PDF 海报。">
+  <title>生态与进化系列讲座信息发布助手</title>
+  <link rel="stylesheet" href="./style.css?v=1.0">
+</head>
+<body>
+  <header class="masthead">
+    <h1>生态与进化系列讲座<span>信息发布助手</span></h1>
+    <p class="release-label">版本 1.0</p>
+  </header>
+  <main class="workflow-wrap" aria-labelledby="workflow-title">
+    <div class="card workflow">
+      <h2 id="workflow-title">讲座信息发布流程</h2>
+      <ol class="stages" role="list">
+        <li class="stage" id="step-1" data-state="active">
+          <h3><span class="step-number" aria-hidden="true">1</span>填报讲座申请</h3>
+          <div class="step-body">
+            <p>在大学服务中心（USC）提交讲座论坛申请。建议境内主讲人提前 5 个工作日，境外主讲人提前 10 个工作日填报。</p>
+            <a href="https://bpm.sysu.edu.cn/fe/taskCenter/one/application?app_id=291" target="_blank" rel="noopener">前往 USC 填报</a>
+            <label class="step-check"><input type="checkbox" id="confirm-application"> 已提交讲座申请</label>
+          </div>
+          <p class="step-completed" hidden>已完成</p>
+        </li>
+        <li class="stage" id="step-2" data-state="locked">
+          <h3><span class="step-number" aria-hidden="true">2</span>导出审批表</h3>
+          <div class="step-body" hidden>
+            <p>审批通过后，从 USC 导出《中山大学讲座论坛审批表》PDF，上传后核对审批状态。</p>
+            <div class="actions">
+              <label class="button primary" for="approval-pdf" tabindex="0" id="approval-button">上传审批表 PDF</label>
+              <input class="visually-hidden" type="file" id="approval-pdf" accept="application/pdf,.pdf" tabindex="-1">
+            </div>
+            <p id="approval-status" class="notice" role="status" hidden></p>
+            <p id="approval-prefill" class="gate-help" hidden></p>
+          </div>
+          <p class="step-completed" hidden>已完成</p>
+        </li>
+        <li class="stage" id="step-3" data-state="locked">
+          <h3><span class="step-number" aria-hidden="true">3</span>制作讲座海报</h3>
+          <div class="step-body" hidden>
+            <p>在海报生成器上传审批表并补充信息，或下载空白模版自己制作（<a href="./assets/Alpha-blank-A1.pdf" download="生态与进化系列讲座-Alpha-空白模板-A1.pdf">下载Alpha讲座模版</a>，<a href="./assets/Beta-blank-A1.pdf" download="生态与进化系列讲座-Beta-空白模板-A1.pdf">下载Beta讲座模版</a>）。</p>
+            <button class="text-button" type="button" id="manual-poster">已使用模版制作海报</button>
+            <div class="workspace" id="workspace">
+              <form id="poster-form">
+                <section class="card" aria-labelledby="lecture">
+                  <h2 id="lecture">讲座信息</h2>
+                  <div class="form-grid">
+                    <fieldset aria-describedby="series-help">
+                      <legend>讲座系列</legend>
+                      <div class="series-options">
+                        <label><input type="radio" name="series" value="Alpha" required><span>Alpha</span></label>
+                        <label><input type="radio" name="series" value="Beta" required checked><span>Beta</span></label>
+                      </div>
+                      <p class="field-help" id="series-help">Beta 系列适用于具有高级职称的报告人。</p>
+                    </fieldset>
+                    <label>第几讲 <input name="issue" inputmode="numeric" pattern="[1-9][0-9]{0,3}" maxlength="4" placeholder="例如 123" title="请输入 1 到 9999 的整数" required></label>
+                    <label class="wide">报告题目 <textarea name="title" rows="2" maxlength="260" required></textarea></label>
+                  </div>
+                </section>
+                <section class="card" aria-labelledby="people">
+                  <h2 id="people">报告人和主持人</h2>
+                  <div class="form-grid">
+                    <label>报告人姓名 <input name="speakerName" maxlength="70" required></label>
+                    <label>报告人职称 <input name="speakerRank" maxlength="70" required></label>
+                    <label class="wide">报告人单位 <input name="speakerOrg" maxlength="100" placeholder="选填"></label>
+                    <label>主持人姓名 <input name="hostName" maxlength="70" required></label>
+                    <label>主持人职称 <input name="hostRank" maxlength="70" required></label>
+                    <label class="wide">主持人单位 <input name="hostOrg" maxlength="100" placeholder="选填"></label>
+                  </div>
+                </section>
+                <section class="card" aria-labelledby="content">
+                  <h2 id="content">海报正文</h2>
+                  <div class="photo-field">
+                    <label class="button quiet" for="photo" tabindex="0" id="photo-button">上传或更换报告人照片</label>
+                    <input class="visually-hidden" type="file" id="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-label" tabindex="-1">
+                    <span id="photo-label" role="status"></span>
+                    <button class="text-button" id="remove-photo" type="button" hidden>移除</button>
+                  </div>
+                  <label>报告人简介 <span class="field-help">（建议中文 200–300 字，英文 75–110 词）</span><textarea name="bio" rows="3" maxlength="2500" placeholder="选填"></textarea></label>
+                  <label>报告摘要 <span class="field-help">（建议中文 180–280 字，英文 90–130 词）</span><textarea name="abstract" rows="6" maxlength="5000" required></textarea></label>
+                </section>
+                <section class="card" aria-labelledby="logistics">
+                  <h2 id="logistics">地点、时间和主办方</h2>
+                  <div class="form-grid">
+                    <label class="wide">报告地点 <input name="place" maxlength="96" placeholder="例如 深圳校区医学园2栋1202" required></label>
+                    <label class="wide">报告日期 <input type="date" name="reportDate" required></label>
+                    <label>报告开始时间 <input type="time" name="startTime" required></label>
+                    <label>报告结束时间 <input type="time" name="endTime" required></label>
+                    <label class="wide">主办方 <input name="organizers" maxlength="130" value="中山大学生态学院"></label>
+                  </div>
+                </section>
+                <a class="mobile-preview" href="#preview">查看海报预览</a>
+              </form>
+              <aside class="preview" id="preview" aria-labelledby="preview-title">
+                <div class="preview-head">
+                  <h2 id="preview-title">海报预览</h2>
+                  <label class="paper">印刷尺寸
+                    <select name="paper" form="poster-form">
+                      <option value="A0">A0 · 841 × 1189 mm</option>
+                      <option value="A1" selected>A1 · 594 × 841 mm</option>
+                      <option value="A2">A2 · 420 × 594 mm</option>
+                      <option value="A3">A3 · 297 × 420 mm</option>
+                      <option value="A4">A4 · 210 × 297 mm</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="proof"><div id="art" aria-label="海报预览" role="img"></div></div>
+                <p id="layout-message" class="notice" role="status" hidden></p>
+                <p id="approval-diff" class="notice" role="status" hidden></p>
+                <p id="asset-status" class="notice" role="status">正在载入排版字体…</p>
+                <div class="actions">
+                  <button type="submit" form="poster-form" class="button primary" id="export" disabled>生成三页 PDF</button>
+                  <button type="button" class="button quiet" id="retry-assets" hidden>重试加载</button>
+                </div>
+                <p class="footnote">PDF 依次包含海报、审批表和核对说明。大幅打印选第 1 页。审批表和填写内容在本机处理。</p>
+              </aside>
+            </div>
+          </div>
+          <p class="step-completed" hidden>已完成</p>
+        </li>
+        <li class="stage" id="step-4" data-state="locked">
+          <h3><span class="step-number" aria-hidden="true">4</span>提交发布材料</h3>
+          <div class="step-body" hidden>
+            <p>将包含海报、审批表的 PDF 文件发给<a class="recipient" href="mailto:yaoyp3@mail.sysu.edu.cn">姚宇鹏老师</a>审核发布。</p>
+            <div id="result" class="result" hidden>
+              <p id="success" role="status">PDF 已生成</p>
+              <div class="actions">
+                <a id="download" class="button primary">下载 PDF</a>
+                <a id="open-pdf" class="button quiet" target="_blank" rel="noopener">打开 PDF</a>
+                <button type="button" id="share" class="button quiet" hidden>分享 PDF</button>
+              </div>
+              <p id="wechat-help" hidden>如果微信拦截下载，可复制文字草稿链接，粘贴到系统浏览器，再上传审批表和照片后重新生成。</p>
+              <button type="button" id="continue" class="text-button" hidden>复制文字草稿链接</button>
+            </div>
+            <button class="button quiet" type="button" id="confirm-submitted">确认已发送</button>
+          </div>
+          <p class="step-completed" hidden>已完成</p>
+        </li>
+      </ol>
+      <div class="workflow-end">
+        <p>如有问题，请向杨弦老师、马亮老师咨询。</p>
+        <div class="workflow-signature">学术交流中心<br><time datetime="2026-12-06">2026年12月6日</time></div>
+      </div>
+    </div>
+  </main>
+  <dialog id="approval-incomplete" aria-labelledby="incomplete-title" aria-describedby="incomplete-message">
+    <h2 id="incomplete-title">审批还没有完成</h2>
+    <p id="incomplete-message">请等审批完成后再制作海报。</p>
+    <form method="dialog">
+      <button class="button primary" autofocus>我知道了</button>
+    </form>
+  </dialog>
+  <script type="module" src="./app.js?v=1.0-campus"></script>
+</body>
+</html>

@@ -1,0 +1,462 @@
+import { PAGE, PAPER, makePoster, getFont, exportPoster } from './poster.js?v=20261206-flow';
+import { verifyApproval, compareApproval } from './approval.js?v=20261206-flow';
+
+const form = document.querySelector('#poster-form');
+const byId = id => document.getElementById(id);
+const inputs = [...form.elements].filter(field => field.name);
+const art = byId('art');
+const status = byId('asset-status');
+const notice = byId('layout-message');
+const result = byId('result');
+const exportButton = byId('export');
+const defaults = { series: 'Beta', paper: 'A1', organizers: '中山大学生态学院' };
+const svgNS = 'http://www.w3.org/2000/svg';
+const fromWeChat = /MicroMessenger/i.test(navigator.userAgent);
+let photo = '';
+let assets;
+let assetLoad;
+const scriptLoads = new Map();
+let typeface;
+let exported;
+let previousUrl;
+let frame;
+let photoEpoch = 0;
+let approval;
+let approvalEpoch = 0;
+let pendingDraft;
+let manualPoster = false;
+let submitted = false;
+
+const confirmApplication = byId('confirm-application');
+const stages = [1, 2, 3, 4].map(number => byId('step-' + number));
+
+function approvalStepComplete() {
+  return confirmApplication.checked && !!approval;
+}
+
+function updateWorkflow(scrollToNext = false) {
+  const firstDone = confirmApplication.checked;
+  const secondDone = approvalStepComplete();
+  const thirdDone = secondDone && (!!previousUrl || manualPoster);
+  const status = [
+    { allowed: true, done: firstDone },
+    { allowed: firstDone, done: secondDone },
+    { allowed: secondDone, done: thirdDone },
+    { allowed: thirdDone, done: thirdDone && submitted },
+  ];
+  let next;
+  stages.forEach((stage, i) => {
+    const { allowed, done } = status[i];
+    if (scrollToNext && allowed && stage.dataset.state === 'locked') next = stage;
+    stage.dataset.state = !allowed ? 'locked' : done ? 'done' : 'active';
+    stage.querySelector('.step-body').hidden = !allowed;
+    stage.querySelector('.step-completed').hidden = !done;
+  });
+  if (next) next.scrollIntoView({ block: 'nearest' });
+}
+
+
+function svg(name, attrs = {}, content) {
+  const node = document.createElementNS(svgNS, name);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  if (content !== undefined) node.textContent = content;
+  return node;
+}
+
+function snapshot() {
+  const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+  const [year, month, day] = data.reportDate.split('-').map(Number);
+  const weekday = '日一二三四五六'[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+  const date = year && month && day ? `${year}年${month}月${day}日（周${weekday}）` : '';
+  const hours = [data.startTime, data.endTime].filter(Boolean).join('–');
+  return { ...data, time: [date, hours].filter(Boolean).join(' '), photo };
+}
+
+function showPhoto(data, label) {
+  photo = data;
+  const status = byId('photo-label');
+  status.textContent = label;
+  status.dataset.missing = String(!data);
+  byId('remove-photo').hidden = !data;
+}
+
+function populate(data) {
+  for (const field of inputs) {
+    const entry = data[field.name];
+    const value = typeof entry === 'string' ? entry : defaults[field.name] || '';
+    if (field.type === 'radio') field.checked = field.value === value;
+    else if (field.name === 'paper') field.value = Object.hasOwn(PAPER, value) ? value : 'A1';
+    else field.value = field.maxLength > 0 ? value.slice(0, field.maxLength) : value;
+  }
+  byId('photo').value = '';
+  ++photoEpoch;
+  const sourcePhoto = approval?.photo || '';
+  const message = sourcePhoto ? '已从审批表载入报告人照片' : '审批表里未识别到报告人照片，请上传 JPG、PNG 或 WebP。';
+  showPhoto(sourcePhoto, message);
+  changed();
+}
+
+function draw(data, layout) {
+  const poster = svg('svg', { viewBox: `0 0 ${PAGE.width} ${PAGE.height}`, 'aria-hidden': 'true' });
+  for (const item of layout.items) {
+    if (item.type === 'rect') {
+      poster.append(svg('rect', { x: item.x, y: item.y, width: item.w, height: item.h, fill: item.color }));
+    } else if (item.type === 'text') {
+      const anchor = item.align === 'right' ? 'end' : item.align === 'center' ? 'middle' : 'start';
+      const attrs = { x: item.x, y: item.y, 'font-size': item.size, fill: item.color, 'text-anchor': anchor, 'xml:space': 'preserve' };
+      if (item.justifyWidth) Object.assign(attrs, { textLength: item.justifyWidth, lengthAdjust: 'spacing' });
+      poster.append(svg('text', attrs, item.value));
+    } else if (item.type === 'photo') {
+      poster.append(svg('image', { x: item.x, y: item.y, width: item.w, height: item.h, href: data.photo, preserveAspectRatio: 'xMidYMid slice' }));
+    } else {
+      const seal = assets.seals[data.series] || assets.seals.Alpha;
+      const scale = item.size / Math.max(seal.w, seal.h);
+      const group = svg('g', { transform: `translate(${item.x} ${item.y}) scale(${scale})`, fill: layout.theme.seal });
+      group.append(svg('circle', { cx: seal.w / 2, cy: seal.h / 2, r: Math.max(seal.w, seal.h) * .48, fill: '#fffaf1' }));
+      for (const [d, dx, dy] of seal.paths) group.append(svg('path', { d, transform: `translate(${dx} ${dy})` }));
+      poster.append(group);
+    }
+  }
+  art.replaceChildren(poster);
+}
+
+function reportLayout(layout) {
+  notice.hidden = layout.problems.length === 0;
+  notice.textContent = layout.problems.join(' ');
+}
+
+function render() {
+  if (!assets) return;
+  const data = snapshot();
+  const template = ![data.title, data.speakerName, data.abstract, data.photo, data.bio].some(Boolean);
+  const diffNotice = byId('approval-diff');
+  const differences = approval ? compareApproval(data, approval).changes.filter(change => change.actual !== '未填写') : [];
+  diffNotice.hidden = !differences.length;
+  diffNotice.textContent = differences.length ? '与审批表不同：' + differences.map(change => change.label).join('、') : '';
+  const layout = makePoster(data, typeface.measure, template);
+  draw(data, layout);
+  reportLayout(layout);
+}
+
+function setStatus(text) {
+  status.textContent = text;
+  status.hidden = !text;
+}
+
+function changed() {
+  result.hidden = true;
+  if (previousUrl) URL.revokeObjectURL(previousUrl);
+  if (previousUrl) {
+    submitted = false;
+    byId('confirm-submitted').disabled = false;
+  }
+  previousUrl = undefined;
+  exported = undefined;
+  updateWorkflow();
+  status.hidden = !!assets;
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(render);
+}
+
+async function fetchAsset(path, method) {
+  const response = await fetch('./assets/' + path);
+  if (!response.ok) throw new Error('资源载入失败');
+  return response[method]();
+}
+
+function loadScript(filename) {
+  if (scriptLoads.has(filename)) return scriptLoads.get(filename);
+  const loading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL('./assets/' + filename, import.meta.url);
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      scriptLoads.delete(filename);
+      reject(new Error('无法加载海报排版组件'));
+    };
+    document.head.append(script);
+  });
+  scriptLoads.set(filename, loading);
+  return loading;
+}
+
+async function loadAssets() {
+  const [fontBuffer, Alpha, Beta] = await Promise.all([
+    fetchAsset('poster.ttf', 'arrayBuffer'),
+    fetchAsset('seal-Alpha.json', 'json'),
+    fetchAsset('seal-Beta.json', 'json'),
+    loadScript('pdf-lib.min.js'),
+    loadScript('fontkit.min.js'),
+  ]);
+  const font = new Uint8Array(fontBuffer);
+  typeface = getFont(font);
+  assets = { font, seals: { Alpha, Beta } };
+  exportButton.disabled = false;
+  setStatus('');
+  render();
+  if (typeof FontFace === 'function') {
+    const previewFont = new FontFace('Poster', fontBuffer);
+    previewFont.load().then(loaded => document.fonts.add(loaded)).catch(console.error);
+  }
+}
+
+function preparePoster() {
+  if (assets || assetLoad) return;
+  const retry = byId('retry-assets');
+  retry.hidden = true;
+  setStatus('正在载入海报排版资源…');
+  assetLoad = loadAssets().catch(error => {
+    console.error(error);
+    setStatus('排版资源加载失败，请重试。');
+    retry.hidden = false;
+  }).finally(() => { assetLoad = undefined; });
+}
+
+async function acceptPhoto(file) {
+  const myEpoch = ++photoEpoch;
+  const url = URL.createObjectURL(file);
+  try {
+    if (file.size > 35 * 1024 * 1024) throw new Error('照片文件过大，请使用 35 MB 以内的照片。');
+    const img = new Image();
+    const loaded = new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('无法读取照片，请上传 JPG、PNG 或 WebP。'));
+    });
+    img.src = url;
+    await loaded;
+    if (myEpoch !== photoEpoch) return;
+    const ratio = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    showPhoto(canvas.toDataURL('image/jpeg', .93), file.name);
+    changed();
+  } catch (error) {
+    setStatus(error.message);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function filename(data) {
+  const name = data.title.replace(/[\\/:*?"<>|\n]+/g, ' ').slice(0, 48);
+  return `生态与进化-${data.series}-第${data.issue}讲-${name}-${data.paper}.pdf`;
+}
+
+async function generate(event) {
+  event.preventDefault();
+  if (!approvalStepComplete() || !assets || exportButton.disabled) return;
+  const data = snapshot();
+  const firstBlank = inputs.find(field => field.required && !field.value.trim());
+  if (firstBlank) {
+    firstBlank.setCustomValidity('请填写此项。');
+    firstBlank.reportValidity();
+    firstBlank.setCustomValidity('');
+    return;
+  }
+  if (!data.photo) {
+    showPhoto('', '请上传报告人照片后再生成 PDF。支持 JPG、PNG 或 WebP。');
+    byId('photo-button').focus();
+    return;
+  }
+  if (!data.organizers) data.organizers = defaults.organizers;
+  const approved = approval;
+  const layout = makePoster(data, typeface.measure);
+  reportLayout(layout);
+  if (layout.problems.length) return;
+  const missing = typeface.missing(layout.items.filter(item => item.type === 'text').map(item => item.value).join(''));
+  if (missing.length) {
+    setStatus('排版字体缺少这些字符，请替换后再生成：' + missing.slice(0, 15).join(' '));
+    return;
+  }
+  exportButton.disabled = true;
+  exportButton.textContent = '正在生成…';
+  setStatus('');
+  try {
+    const bytes = await exportPoster(data, layout, assets, {
+      ...approved,
+      comparison: compareApproval(data, approved),
+    });
+    const current = snapshot();
+    if (!current.organizers) current.organizers = defaults.organizers;
+    if (!approvalStepComplete() || approval !== approved || JSON.stringify(current) !== JSON.stringify(data)) return;
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+    const name = filename(data);
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    previousUrl = URL.createObjectURL(blob);
+    byId('download').href = previousUrl;
+    byId('download').download = name;
+    byId('open-pdf').href = previousUrl;
+    byId('wechat-help').hidden = !fromWeChat;
+    byId('continue').hidden = !fromWeChat;
+    byId('success').textContent = 'PDF 已生成，可以下载。';
+    result.hidden = false;
+    byId('share').hidden = true;
+    if (typeof File === 'function' && typeof navigator.canShare === 'function') {
+      try {
+        exported = new File([blob], name, { type: blob.type });
+        byId('share').hidden = !navigator.canShare({ files: [exported] });
+      } catch {
+        exported = undefined;
+      }
+    }
+    updateWorkflow();
+    result.scrollIntoView({ block: 'nearest' });
+  } catch (error) {
+    console.error(error);
+    setStatus('PDF 生成失败，请重试。');
+  } finally {
+    exportButton.disabled = false;
+    exportButton.textContent = '生成三页 PDF';
+  }
+}
+
+function draftURL() {
+  const { photo: _photo, ...data } = snapshot();
+  const payload = btoa(Array.from(new TextEncoder().encode(JSON.stringify(data)), n => String.fromCharCode(n)).join(''));
+  const url = new URL(location.href);
+  url.hash = 'draft=' + payload;
+  return url.href;
+}
+
+async function copyDraft() {
+  const url = draftURL();
+  try {
+    await navigator.clipboard.writeText(url);
+    byId('success').textContent = '已复制文字草稿链接，请粘贴到浏览器地址栏。';
+  } catch {
+    window.prompt('请复制链接并粘贴到浏览器地址栏。', url);
+  }
+}
+
+form.addEventListener('input', changed);
+form.addEventListener('submit', generate);
+form.addEventListener('invalid', () => {
+  const labels = inputs.filter(field => !field.validity.valid)
+    .map(field => field.labels?.[0]?.textContent.trim()).filter(Boolean);
+  const unique = [...new Set(labels)];
+  if (unique.length) setStatus('请检查这些字段：' + unique.join('、') + '。');
+}, true);
+byId('photo').addEventListener('change', event => {
+  const file = event.target.files[0];
+  if (file) acceptPhoto(file);
+});
+byId('remove-photo').addEventListener('click', () => {
+  ++photoEpoch;
+  byId('photo').value = '';
+  showPhoto('', '请上传报告人照片。支持 JPG、PNG 或 WebP。');
+  changed();
+});
+function gateStatus(message, ok = false) {
+  const box = byId('approval-status');
+  box.hidden = !message;
+  box.textContent = message;
+  box.dataset.ok = String(ok);
+}
+
+async function acceptApproval(file) {
+  const attempt = ++approvalEpoch;
+  approval = undefined;
+  manualPoster = false;
+  submitted = false;
+  byId('manual-poster').hidden = false;
+  byId('confirm-submitted').disabled = false;
+  byId('approval-prefill').hidden = true;
+  byId('approval-button').textContent = '更换审批表 PDF';
+  changed();
+  gateStatus('正在读取审批表…');
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length > 16 * 1024 * 1024) throw new Error('审批表文件超过 16 MB，请上传学校系统原始 PDF。');
+    const verified = await verifyApproval(bytes);
+    if (attempt !== approvalEpoch) return;
+    approval = verified;
+    const approvedFields = Object.fromEntries(Object.entries(verified.fields).filter(([, value]) => value));
+    const [date] = verified.dates;
+    const reportDate = date?.[0] ? date.map((part, i) => String(part).padStart(i === 0 ? 4 : 2, '0')).join('-') : '';
+    const [startTime = '', endTime = ''] = verified.clocks;
+    const currentDraft = pendingDraft;
+    pendingDraft = undefined;
+    updateWorkflow(true);
+    populate({ ...defaults, ...approvedFields, reportDate, startTime, endTime, ...currentDraft });
+    preparePoster();
+    const summary = byId('approval-prefill');
+    const parts = ['已自动填入审批表里的可识别字段，请补充空白项。'];
+    if (!verified.photo && !photo) parts.push('请在海报正文中上传报告人照片。');
+    if (verified.dates.length && verified.clocks.length < 2) parts.push('请补充审批表未列明的开始或结束时间。');
+    if (verified.topicSummary && !verified.fields.abstract) parts.push('审批表的讲座内容供填写摘要时参考：' + verified.topicSummary);
+    summary.textContent = parts.join(' ');
+    summary.hidden = false;
+    gateStatus('已识别审批完成字样' + (verified.serial ? '，流水号 ' + verified.serial : '') + '。', true);
+  } catch (error) {
+    if (attempt !== approvalEpoch) return;
+    const message = error.message && /[\u4e00-\u9fff]/.test(error.message)
+      ? error.message : '无法读取此 PDF，请上传学校系统导出的完整审批表。';
+    gateStatus(message);
+    if (error.name === 'ApprovalIncompleteError') {
+      const dialog = byId('approval-incomplete');
+      if (typeof dialog.showModal !== 'function') window.alert(message);
+      else if (!dialog.open) dialog.showModal();
+    }
+    byId('approval-button').textContent = '上传审批表 PDF';
+  }
+}
+
+confirmApplication.addEventListener('change', () => updateWorkflow(true));
+
+byId('manual-poster').addEventListener('click', event => {
+  if (!approvalStepComplete()) return;
+  manualPoster = true;
+  event.currentTarget.hidden = true;
+  updateWorkflow(true);
+});
+
+byId('confirm-submitted').addEventListener('click', event => {
+  if (!approvalStepComplete() || (!previousUrl && !manualPoster)) return;
+  submitted = true;
+  event.currentTarget.disabled = true;
+  updateWorkflow();
+});
+
+byId('approval-pdf').addEventListener('change', async event => {
+  const input = event.target;
+  const file = input.files[0];
+  if (file && confirmApplication.checked) await acceptApproval(file);
+  input.value = '';
+});
+
+document.querySelectorAll('label[tabindex]').forEach(label => {
+  label.addEventListener('keydown', event => {
+    if (![' ', 'Enter'].includes(event.key)) return;
+    event.preventDefault();
+    byId(label.htmlFor).click();
+  });
+});
+byId('share').addEventListener('click', async () => {
+  if (!exported) return;
+  try {
+    await navigator.share({ files: [exported] });
+  } catch (error) {
+    if (error.name !== 'AbortError') byId('success').textContent = '系统分享失败，请使用下载 PDF。';
+  }
+});
+byId('continue').addEventListener('click', copyDraft);
+byId('retry-assets').addEventListener('click', preparePoster);
+
+if (location.hash.startsWith('#draft=')) {
+  try {
+    const decoded = Uint8Array.from(atob(location.hash.slice(7)), c => c.charCodeAt(0));
+    pendingDraft = JSON.parse(new TextDecoder().decode(decoded));
+    gateStatus('已读取文字草稿。请重新上传该场讲座的审批表 PDF。');
+    history.replaceState(null, '', location.pathname + location.search);
+  } catch (error) {
+    gateStatus('无法读取文字草稿链接。');
+  }
+}
+
+updateWorkflow();

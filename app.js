@@ -1,10 +1,12 @@
-import { PAGE, makePoster, getFont, exportPoster } from './poster.js?v=1.0.3';
-import { verifyApproval, compareApproval } from './approval.js?v=1.0.7';
+import { PAGE, makePoster, getFont, exportPoster } from './poster.js?v=1.0.4';
+import { verifyApproval, compareApproval } from './approval.js?v=1.0.8';
 import { prepareMobileDownloads, createMobilePdfLinks } from './pdf-download.js?v=1.0.2';
 
 const form = document.querySelector('#poster-form');
 const byId = id => document.getElementById(id);
 const inputs = [...form.elements].filter(field => field.name);
+const bodyFields = [form.elements.bio, form.elements.abstract];
+const bodyLimit = 500;
 const art = byId('art');
 const status = byId('asset-status');
 const notice = byId('layout-message');
@@ -229,7 +231,20 @@ function releasePdf() {
   else if (previousUrl) URL.revokeObjectURL(previousUrl);
 }
 
+function updateBodyLimits() {
+  for (const field of bodyFields) {
+    const count = Array.from(field.value.replace(/\s/gu, '')).length;
+    const excess = count - bodyLimit;
+    const message = excess > 0 ? `已输入 ${count} 字，最多可填 ${bodyLimit} 字。请删减 ${excess} 字。` : '';
+    field.setCustomValidity(message);
+    const warning = byId(field.name + '-limit');
+    warning.hidden = !message;
+    warning.textContent = message;
+  }
+}
+
 function changed() {
+  updateBodyLimits();
   result.hidden = true;
   if (mobileLayout) notice.hidden = true;
   releasePdf();
@@ -577,7 +592,7 @@ async function acceptApproval(file) {
     if (verified.topicSummary && !verified.fields.abstract) parts.push('审批表的讲座内容供填写摘要时参考：' + verified.topicSummary);
     summary.textContent = parts.join(' ');
     summary.hidden = false;
-    gateStatus('主办单位终审意见：同意举办' + (verified.serial ? '，流水号 ' + verified.serial : '') + '。', true);
+    gateStatus('已找到「主办单位终审意见」栏' + (verified.serial ? '，流水号 ' + verified.serial : '') + '。', true);
   } catch (error) {
     if (attempt !== approvalEpoch) return;
     approval = undefined;
@@ -589,7 +604,7 @@ async function acceptApproval(file) {
       approvalToRetry = file;
       retry.hidden = false;
     }
-    if (error.name === 'ApprovalIncompleteError') {
+    if (error.name === 'MissingFinalOpinionFieldError') {
       const dialog = byId('approval-incomplete');
       if (typeof dialog.showModal !== 'function') window.alert(message);
       else if (!dialog.open) dialog.showModal();

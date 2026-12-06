@@ -91,7 +91,9 @@ function posterBody(data, available, measure) {
   const hasIntro = !!(data.photo || data.bio);
   const hasAbstract = !!data.abstract;
   const paired = !!(data.photo && data.bio);
-  function plan(scale, portraitWidth) {
+  const bioText = data.bio || '';
+  const abstractText = data.abstract || '';
+  function plan(scale, portraitWidth, bioContent = bioText, abstractContent = abstractText) {
     const bioX = data.photo ? MARGIN + portraitWidth + 15 : MARGIN;
     const bioWidth = PAGE.width - MARGIN - bioX;
     const size = 11 + 10.5 * scale;
@@ -100,8 +102,8 @@ function posterBody(data, available, measure) {
     const lineHeight = size * (1.3 + .26 * scale);
     const paragraphGap = size * (.23 + .33 * scale);
     const sectionGap = hasIntro && hasAbstract ? 16 + 12 * scale : 0;
-    const bio = paragraphLayout(data.bio || '', bioWidth, size, lineHeight, paragraphGap, cachedMeasure);
-    const abstract = paragraphLayout(data.abstract || '', BODY_WIDTH, size, lineHeight, paragraphGap, cachedMeasure);
+    const bio = paragraphLayout(bioContent, bioWidth, size, lineHeight, paragraphGap, cachedMeasure);
+    const abstract = paragraphLayout(abstractContent, BODY_WIDTH, size, lineHeight, paragraphGap, cachedMeasure);
     const bioHeight = data.bio ? headingGap + bio.height : 0;
     const portraitHeight = paired ? Math.max(portraitWidth * 1.08, Math.min(portraitWidth * 1.52, bioHeight))
       : data.photo ? portraitWidth * 1.3 : 0;
@@ -125,7 +127,24 @@ function posterBody(data, available, measure) {
     if (best.imbalance <= .12) return best;
     if (!fallback || best.imbalance < fallback.imbalance) fallback = best;
   }
-  return fallback || plan(0, 161);
+  if (fallback) return fallback;
+  for (const scale of [-.1, -.2]) {
+    const tighter = plan(scale, 153);
+    if (tighter.height <= available) return tighter;
+  }
+
+  // Reflow pasted line breaks when keeping every break would overflow the poster.
+  const reflow = value => value
+    .replace(/(\p{Script=Han})[ \t]*[\r\n]+[ \t]*(?=\p{Script=Han})/gu, '$1')
+    .replace(/\s+/gu, ' ');
+  const reflowedBio = reflow(bioText);
+  const reflowedAbstract = reflow(abstractText);
+  let compact;
+  for (const scale of [0, -.1, -.2, -.3]) {
+    compact = plan(scale, 149, reflowedBio, reflowedAbstract);
+    if (compact.height <= available) return compact;
+  }
+  return compact;
 }
 
 export function makePoster(data, measure, template = false) {

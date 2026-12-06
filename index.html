@@ -33,7 +33,7 @@
         <li class="stage" id="step-2" data-state="locked">
           <h3><span class="step-number" aria-hidden="true">2</span>导出审批表</h3>
           <div class="step-body" hidden>
-            <p>请上传 USC 导出的《中山大学讲座论坛审批表》PDF。「主办单位终审意见」需明确写有「同意举办」。</p>
+            <p>请上传 USC 导出的《中山大学讲座论坛审批表》PDF。审批表需包含「主办单位终审意见」栏。</p>
             <div class="actions">
               <label class="button primary" for="approval-pdf" tabindex="0" id="approval-button">上传审批表 PDF</label>
               <input class="visually-hidden" type="file" id="approval-pdf" accept="application/pdf,.pdf" tabindex="-1">
@@ -88,8 +88,14 @@
                     <span id="photo-label" role="status"></span>
                     <button class="text-button" id="remove-photo" type="button" hidden>移除</button>
                   </div>
-                  <label>报告人简介 <span class="field-help">（建议中文 200–300 字，英文 75–110 词）</span><textarea name="bio" rows="3" maxlength="2500" placeholder="选填"></textarea></label>
-                  <label>报告摘要 <span class="field-help">（建议中文 180–280 字，英文 90–130 词）</span><textarea name="abstract" rows="6" maxlength="5000" required></textarea></label>
+                  <div>
+                    <label>报告人简介 <span class="field-help">（建议 150～300 字）</span><textarea name="bio" rows="3" placeholder="选填" aria-describedby="bio-limit"></textarea></label>
+                    <p id="bio-limit" class="notice" aria-live="polite" hidden></p>
+                  </div>
+                  <div>
+                    <label>报告摘要 <span class="field-help">（建议 150～300 字）</span><textarea name="abstract" rows="6" aria-describedby="abstract-limit" required></textarea></label>
+                    <p id="abstract-limit" class="notice" aria-live="polite" hidden></p>
+                  </div>
                 </section>
                 <section class="card" aria-labelledby="logistics">
                   <h2 id="logistics">地点、时间和主办方</h2>
@@ -153,8 +159,8 @@
     </div>
   </main>
   <dialog id="approval-incomplete" aria-labelledby="incomplete-title" aria-describedby="incomplete-message">
-    <h2 id="incomplete-title">审批还没有完成</h2>
-    <p id="incomplete-message">请等「主办单位终审意见」显示「同意举办」后，重新导出审批表。</p>
+    <h2 id="incomplete-title">未找到终审意见栏</h2>
+    <p id="incomplete-message">请上传包含「主办单位终审意见」栏的 USC 审批表 PDF。</p>
     <form method="dialog">
       <button class="button primary" autofocus>我知道了</button>
     </form>
@@ -166,7 +172,7 @@
     } else {
       const app = document.createElement('script');
       app.type = 'module';
-      app.src = './app.js?v=1.0.10';
+      app.src = './app.js?v=1.0.11';
       document.head.append(app);
     }
   </script>

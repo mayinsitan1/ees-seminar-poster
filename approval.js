@@ -1,7 +1,5 @@
 const approvalHeader = /中山大学讲座论坛审批表/u;
 const finalOpinionLabel = '主办单位终审意见';
-const approvalSection = /^(?:审批意见|(?:主办单位)?(?:初审|复审|终审)意见|党委宣传部|学校审批意见|审批结果|[此本该]件已完成|附件|备注)/u;
-const approvalSignature = /^(?:审批人|审批时间|审核人|审核时间|签署时间|签字)/u;
 // USC exports some full characters as CJK radicals. These supplement characters
 // from its PDF text layer have no NFKC mapping.
 const radicalIdeographs = {
@@ -54,62 +52,14 @@ function textRows(items, pageNumber) {
   });
 }
 
-function finalOpinionHeading(row) {
+function isFinalOpinionHeading(row) {
   let label = '';
-  for (const [index, cell] of row.cells.entries()) {
+  for (const cell of row.cells) {
     label += approvalText(cell.text);
-    if (label.startsWith(finalOpinionLabel)) {
-      return { column: row.cells[0].x, index, inline: label.slice(finalOpinionLabel.length) };
-    }
-    if (!finalOpinionLabel.startsWith(label)) break;
+    if (label === finalOpinionLabel || label.startsWith(finalOpinionLabel + ':')) return true;
+    if (!finalOpinionLabel.startsWith(label)) return false;
   }
-  return undefined;
-}
-
-function finalOpinion(pages) {
-  for (const page of [...pages].reverse()) {
-    for (let i = page.length - 1; i >= 0; i--) {
-      const heading = finalOpinionHeading(page[i]);
-      if (!heading) continue;
-
-      // The table label is vertically centered. The preceding signer row marks
-      // the end of the previous opinion even if the final text begins above its label.
-      let start = i;
-      for (let j = i - 1; j >= 0; j--) {
-        if (page[j].cells.some(cell => approvalSignature.test(approvalText(cell.text)))) {
-          start = j + 1;
-          break;
-        }
-        const label = approvalText(page[j].cells[0].text);
-        if (approvalSection.test(label)) {
-          if (label === '审批意见') start = j + 1;
-          break;
-        }
-      }
-
-      const text = [];
-      for (let j = start; j < page.length; j++) {
-        const cells = page[j].cells;
-        if (j > i && (approvalSection.test(approvalText(cells[0].text)) ||
-          cells.some(cell => approvalSignature.test(approvalText(cell.text))))) break;
-        if (j === i) {
-          text.push(heading.inline, ...cells.slice(heading.index + 1).map(cell => cell.text));
-        } else {
-          text.push(...cells.filter(cell => cell.x > heading.column + 20).map(cell => cell.text));
-        }
-      }
-      return approvalText(text.join(''));
-    }
-  }
-  return '';
-}
-
-function approvedToHold(opinion) {
-  if (/(?:不予(?:同意|批准|举办)|不同意|未同意|不宜举办|暂缓举办|驳回|否决)/u.test(opinion)) return false;
-  return opinion.split(/[。；;！？!?]+/u).some(sentence => {
-    if (!sentence.includes('同意举办')) return false;
-    return !/(?:拟|建议|提请|请示|请填写|提示填写|是否|待定)[^,，]*同意举办|同意举办.*(?:待审批|请.{0,12}审批|审批通过后)/u.test(sentence);
-  });
+  return false;
 }
 
 export function extractApproval(pages) {
@@ -118,9 +68,9 @@ export function extractApproval(pages) {
   if (!approvalHeader.test(approvalText(rows.slice(0, 8).map(row => row.text).join('')))) {
     throw new Error('文件标题与《中山大学讲座论坛审批表》不符，请上传学校系统导出的审批表 PDF。');
   }
-  if (!approvedToHold(finalOpinion(pages))) {
-    const error = new Error('审批表的「主办单位终审意见」尚未识别到「同意举办」。请等终审同意后重新导出审批表。');
-    error.name = 'ApprovalIncompleteError';
+  if (!rows.some(isFinalOpinionHeading)) {
+    const error = new Error('未找到「主办单位终审意见」栏，请上传包含该栏的 USC 审批表 PDF。');
+    error.name = 'MissingFinalOpinionFieldError';
     throw error;
   }
 

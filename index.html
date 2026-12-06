@@ -58,7 +58,10 @@
                       </div>
                       <p class="field-help" id="series-help">Beta 系列适用于具有高级职称的报告人。</p>
                     </fieldset>
-                    <label>第几讲 <input name="issue" inputmode="numeric" pattern="[1-9][0-9]{0,3}" maxlength="4" placeholder="例如 123" title="请输入 1 到 9999 的整数" required></label>
+                    <div>
+                      <label>第几讲 <input name="issue" inputmode="numeric" pattern="[1-9][0-9]{0,3}" maxlength="4" placeholder="例如 123" title="请输入 1 到 9999 的整数" aria-describedby="issue-help" required></label>
+                      <p class="field-help" id="issue-help">参考生态学院公众号发布的上一期生态与进化系列讲座。</p>
+                    </div>
                     <label class="wide">报告题目 <textarea name="title" rows="2" maxlength="260" required></textarea></label>
                   </div>
                 </section>

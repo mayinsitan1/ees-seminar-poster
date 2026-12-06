@@ -94,7 +94,6 @@ button:disabled{opacity:.55;cursor:wait}
 #approval-status[data-ok="true"]{background:#e7f2e9;color:#25513d}
 .gate-help{font-size:.9rem}
 .stage .workspace{margin:10px 0 0;padding:0}
-#confirm-submitted{margin-top:12px}
 dialog{width:min(calc(100% - 26px),440px);border:1px solid var(--line);border-radius:12px;padding:22px;background:var(--paper);color:var(--ink)}
 dialog:not([open]){display:none}
 dialog::backdrop{background:#172b25a3}

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f5ef">
   <meta name="description" content="制作中山大学生态与进化系列讲座 Alpha 和 Beta 的矢量 PDF 海报。">
   <title>生态与进化系列讲座信息发布助手</title>
-  <link rel="stylesheet" href="./style.css?v=1.0.6">
+  <link rel="stylesheet" href="./style.css?v=1.0.7">
 </head>
 <body>
   <header class="masthead">
@@ -143,9 +143,7 @@
               <p id="wechat-help" hidden>微信里可先试「保存或分享 PDF」，也可点「预览 PDF」使用系统保存菜单。如果仍打不开，可复制文字草稿链接，在系统浏览器中重新生成。</p>
               <button type="button" id="continue" class="text-button" hidden>复制文字草稿链接</button>
             </div>
-            <button class="button quiet" type="button" id="confirm-submitted">确认已发送</button>
           </div>
-          <p class="step-completed" hidden>已完成</p>
         </li>
       </ol>
       <div class="workflow-end">
@@ -168,7 +166,7 @@
     } else {
       const app = document.createElement('script');
       app.type = 'module';
-      app.src = './app.js?v=1.0.9';
+      app.src = './app.js?v=1.0.10';
       document.head.append(app);
     }
   </script>

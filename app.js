@@ -42,7 +42,6 @@ let approvalEpoch = 0;
 let approvalToRetry;
 let pendingDraft;
 let manualPoster = false;
-let submitted = false;
 
 const confirmApplication = byId('confirm-application');
 const stages = [1, 2, 3, 4].map(number => byId('step-' + number));
@@ -63,7 +62,7 @@ function updateWorkflow(scrollToNext = false) {
     { allowed: true, done: firstDone },
     { allowed: firstDone, done: secondDone },
     { allowed: secondDone, done: thirdDone },
-    { allowed: thirdDone, done: thirdDone && submitted },
+    { allowed: thirdDone, done: false },
   ];
   let next;
   stages.forEach((stage, i) => {
@@ -71,7 +70,8 @@ function updateWorkflow(scrollToNext = false) {
     if (scrollToNext && allowed && stage.dataset.state === 'locked') next = stage;
     stage.dataset.state = !allowed ? 'locked' : done ? 'done' : 'active';
     stage.querySelector('.step-body').hidden = !allowed;
-    stage.querySelector('.step-completed').hidden = !done;
+    const indicator = stage.querySelector('.step-completed');
+    if (indicator) indicator.hidden = !done;
   });
   updateExportButton();
   if (next) next.scrollIntoView({ block: 'nearest' });
@@ -234,10 +234,6 @@ function changed() {
   if (mobileLayout) notice.hidden = true;
   releasePdf();
   pdfLinks = undefined;
-  if (previousUrl) {
-    submitted = false;
-    byId('confirm-submitted').disabled = false;
-  }
   previousUrl = undefined;
   exported = undefined;
   updateWorkflow();
@@ -557,9 +553,7 @@ async function acceptApproval(file) {
   approvalToRetry = undefined;
   approval = undefined;
   manualPoster = false;
-  submitted = false;
   byId('manual-poster').hidden = false;
-  byId('confirm-submitted').disabled = false;
   byId('approval-prefill').hidden = true;
   byId('approval-button').textContent = '更换审批表 PDF';
   changed();
@@ -618,13 +612,6 @@ byId('manual-poster').addEventListener('click', event => {
   manualPoster = true;
   event.currentTarget.hidden = true;
   updateWorkflow(true);
-});
-
-byId('confirm-submitted').addEventListener('click', event => {
-  if (!approvalStepComplete() || (!previousUrl && !manualPoster)) return;
-  submitted = true;
-  event.currentTarget.disabled = true;
-  updateWorkflow();
 });
 
 byId('approval-pdf').addEventListener('change', async event => {

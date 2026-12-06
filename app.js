@@ -1,5 +1,5 @@
 import { PAGE, makePoster, getFont, exportPoster } from './poster.js?v=1.0.3';
-import { verifyApproval, compareApproval } from './approval.js?v=1.0.6';
+import { verifyApproval, compareApproval } from './approval.js?v=1.0.7';
 import { prepareMobileDownloads, createMobilePdfLinks } from './pdf-download.js?v=1.0.2';
 
 const form = document.querySelector('#poster-form');

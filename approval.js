@@ -2,6 +2,14 @@ const approvalHeader = /中山大学讲座论坛审批表/u;
 const finalOpinionLabel = '主办单位终审意见';
 const approvalSection = /^(?:审批意见|(?:主办单位)?(?:初审|复审|终审)意见|党委宣传部|学校审批意见|审批结果|[此本该]件已完成|附件|备注)/u;
 const approvalSignature = /^(?:审批人|审批时间|审核人|审核时间|签署时间|签字)/u;
+// USC exports some full characters as CJK radicals. These supplement characters
+// from its PDF text layer have no NFKC mapping.
+const radicalIdeographs = {
+  '⺠': '民', '⻅': '见', '⻆': '角', '⻓': '长',
+  '⻛': '风', '⻝': '食', '⻢': '马', '⻬': '齐',
+};
+const restoreIdeographs = value => value.replace(/[\u2e80-\u2eff\u2f00-\u2fdf]/gu,
+  radical => radicalIdeographs[radical] ?? radical.normalize('NFKC'));
 const approvalText = value => value.normalize('NFKC').replace(/\s+/gu, '');
 const placeholder = /^(?:无|暂无|待定|未填写|[-—/]+)$/u;
 const tidy = value => value.trim().replace(/\s+/gu, ' ');
@@ -25,12 +33,24 @@ function textRows(items, pageNumber) {
       row = { cells: [], y, pageNumber };
       rows.push(row);
     }
-    row.cells.push({ x, text: item.str });
+    row.cells.push({ x, right: x + item.width, height: item.height, text: restoreIdeographs(item.str) });
   }
   return rows.sort((a, b) => b.y - a.y).map(row => {
-    row.cells.sort((a, b) => a.x - b.x);
-    row.text = row.cells.map(cell => cell.text).join(' ');
-    return row;
+    const cells = [];
+    for (const fragment of row.cells.sort((a, b) => a.x - b.x)) {
+      const previous = cells[cells.length - 1];
+      const gap = previous ? fragment.x - previous.right : Infinity;
+      if (previous && gap <= Math.min(3, Math.min(previous.height, fragment.height) * .35)) {
+        // Keep gaps between Latin words while rejoining individually encoded glyphs.
+        const wordSpace = gap >= fragment.height * .15 &&
+          /[a-z0-9]$/i.test(previous.text) && /^[a-z0-9]/i.test(fragment.text);
+        previous.text += (wordSpace ? ' ' : '') + fragment.text;
+        previous.right = Math.max(previous.right, fragment.right);
+      } else {
+        cells.push(fragment);
+      }
+    }
+    return { ...row, cells, text: cells.map(cell => cell.text).join(' ') };
   });
 }
 
@@ -95,7 +115,7 @@ function approvedToHold(opinion) {
 export function extractApproval(pages) {
   const rows = pages.flat();
   if (!rows.length) throw new Error('未读取到审批表文字，请从学校申报系统下载原始 PDF。');
-  if (!approvalHeader.test(rows.slice(0, 8).map(row => row.text).join('').replace(/\s+/gu, ''))) {
+  if (!approvalHeader.test(approvalText(rows.slice(0, 8).map(row => row.text).join('')))) {
     throw new Error('文件标题与《中山大学讲座论坛审批表》不符，请上传学校系统导出的审批表 PDF。');
   }
   if (!approvedToHold(finalOpinion(pages))) {

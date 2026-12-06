@@ -1,5 +1,6 @@
 import { PAGE, PAPER, makePoster, getFont, exportPoster } from './poster.js?v=1.0.1';
 import { verifyApproval, compareApproval } from './approval.js?v=1.0.1';
+import { prepareMobileDownloads, createMobilePdfLinks } from './pdf-download.js?v=1.0.2';
 
 const form = document.querySelector('#poster-form');
 const byId = id => document.getElementById(id);
@@ -12,6 +13,7 @@ const exportButton = byId('export');
 const defaults = { series: 'Beta', paper: 'A1', organizers: '中山大学生态学院' };
 const svgNS = 'http://www.w3.org/2000/svg';
 const fromWeChat = /MicroMessenger/i.test(navigator.userAgent);
+const onMobile = fromWeChat || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let photo = '';
 let assets;
 let assetLoad;
@@ -19,6 +21,7 @@ const scriptLoads = new Map();
 let typeface;
 let exported;
 let previousUrl;
+let pdfLinks;
 let frame;
 let photoEpoch = 0;
 let approval;
@@ -143,9 +146,15 @@ function setStatus(text) {
   status.hidden = !text;
 }
 
+function releasePdf() {
+  if (pdfLinks) pdfLinks.dispose();
+  else if (previousUrl) URL.revokeObjectURL(previousUrl);
+}
+
 function changed() {
   result.hidden = true;
-  if (previousUrl) URL.revokeObjectURL(previousUrl);
+  releasePdf();
+  pdfLinks = undefined;
   if (previousUrl) {
     submitted = false;
     byId('confirm-submitted').disabled = false;
@@ -282,16 +291,24 @@ async function generate(event) {
       ...approved,
       comparison: compareApproval(data, approved),
     });
-    const current = snapshot();
-    if (!current.organizers) current.organizers = defaults.organizers;
-    if (!approvalStepComplete() || approval !== approved || JSON.stringify(current) !== JSON.stringify(data)) return;
-    if (previousUrl) URL.revokeObjectURL(previousUrl);
     const name = filename(data);
     const blob = new Blob([bytes], { type: 'application/pdf' });
-    previousUrl = URL.createObjectURL(blob);
-    byId('download').href = previousUrl;
-    byId('download').download = name;
-    byId('open-pdf').href = previousUrl;
+    const links = onMobile ? await createMobilePdfLinks(blob, name).catch(() => null) : null;
+    const current = snapshot();
+    if (!current.organizers) current.organizers = defaults.organizers;
+    if (!approvalStepComplete() || approval !== approved || JSON.stringify(current) !== JSON.stringify(data)) {
+      links?.dispose();
+      return;
+    }
+    releasePdf();
+    pdfLinks = links;
+    previousUrl = links?.download || URL.createObjectURL(blob);
+    const download = byId('download');
+    download.href = previousUrl;
+    // Use a normal navigation so the service worker can serve the attachment.
+    if (links) download.removeAttribute('download');
+    else download.download = name;
+    byId('open-pdf').href = links?.inline || previousUrl;
     byId('wechat-help').hidden = !fromWeChat;
     byId('continue').hidden = !fromWeChat;
     byId('success').textContent = 'PDF 已生成，可以下载。';
@@ -473,7 +490,7 @@ byId('share').addEventListener('click', async () => {
   try {
     await navigator.share({ files: [exported] });
   } catch (error) {
-    if (error.name !== 'AbortError') byId('success').textContent = '系统分享失败，请使用下载 PDF。';
+    if (error.name !== 'AbortError') byId('success').textContent = '系统分享未完成，请试用下载或预览 PDF。';
   }
 });
 byId('continue').addEventListener('click', copyDraft);
@@ -491,3 +508,5 @@ if (location.hash.startsWith('#draft=')) {
 }
 
 updateWorkflow();
+
+if (onMobile) prepareMobileDownloads();

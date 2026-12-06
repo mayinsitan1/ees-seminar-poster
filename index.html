@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f5ef">
   <meta name="description" content="制作中山大学生态与进化系列讲座 Alpha 和 Beta 的矢量 PDF 海报。">
   <title>生态与进化系列讲座信息发布助手</title>
-  <link rel="stylesheet" href="./style.css?v=1.0.5">
+  <link rel="stylesheet" href="./style.css?v=1.0.6">
 </head>
 <body>
   <header class="masthead">
@@ -95,8 +95,14 @@
                   <div class="form-grid">
                     <label class="wide">报告地点 <input name="place" maxlength="96" placeholder="例如 深圳校区医学园2栋1202" required></label>
                     <label class="wide">报告日期 <input type="date" name="reportDate" required></label>
-                    <label>报告开始时间 <input type="time" name="startTime" required></label>
-                    <label>报告结束时间 <input type="time" name="endTime" required></label>
+                    <div class="time-field">
+                      <label for="start-time">报告开始时间</label>
+                      <input type="time" id="start-time" name="startTime" required>
+                    </div>
+                    <div class="time-field">
+                      <label for="end-time">报告结束时间</label>
+                      <input type="time" id="end-time" name="endTime" required>
+                    </div>
                     <label class="wide">主办方 <input name="organizers" maxlength="130" value="中山大学生态学院"></label>
                   </div>
                 </section>
@@ -154,6 +160,6 @@
       <button class="button primary" autofocus>我知道了</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=1.0.7"></script>
+  <script type="module" src="./app.js?v=1.0.8"></script>
 </body>
 </html>

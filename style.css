@@ -55,6 +55,7 @@ button:disabled{opacity:.55;cursor:wait}
 .mobile-layout .mobile-export-title{display:block;margin:0 0 8px}
 .mobile-layout .workspace{display:block}
 .mobile-layout .preview{position:static}
+.mobile-layout .time-field{grid-column:1/-1}
 .mobile-preview{display:none}
 @media(max-width:770px){
   .masthead{padding:18px 15px 21px}

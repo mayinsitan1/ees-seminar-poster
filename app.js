@@ -16,6 +16,9 @@ const fromWeChat = /MicroMessenger/i.test(navigator.userAgent);
 const mobileLayout = /Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const onMobile = fromWeChat || mobileLayout;
+const timePattern = /^([01]?[0-9]|2[0-3]):?([0-5][0-9])$/;
+const timeNames = ['startTime', 'endTime'];
+const timePickers = mobileLayout ? timeNames.map(name => addTimePicker(form.elements[name])) : [];
 if (mobileLayout) {
   document.documentElement.classList.add('mobile-layout');
   byId('preview').setAttribute('aria-labelledby', 'mobile-export-title');
@@ -77,11 +80,71 @@ function svg(name, attrs = {}, content) {
 
 function snapshot() {
   const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+  for (const name of timeNames) data[name] = formatTime(data[name]);
   const [year, month, day] = data.reportDate.split('-').map(Number);
   const weekday = '日一二三四五六'[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
   const date = year && month && day ? `${year}年${month}月${day}日（周${weekday}）` : '';
   const hours = [data.startTime, data.endTime].filter(Boolean).join('–');
   return { ...data, time: [date, hours].filter(Boolean).join(' '), photo };
+}
+
+function formatTime(value) {
+  const parts = timePattern.exec(value);
+  return parts ? parts[1].padStart(2, '0') + ':' + parts[2] : '';
+}
+
+function addTimePicker(field) {
+  const label = field.labels[0];
+  const select = document.createElement('select');
+  select.id = field.id + '-picker';
+  select.setAttribute('aria-label', label.textContent + '选项');
+  const placeholder = new Option('选择整点或半点', '');
+  placeholder.disabled = true;
+  select.add(placeholder);
+  select.add(new Option('手动输入', 'manual'));
+  for (let hour = 0; hour < 24; hour++) {
+    const prefix = String(hour).padStart(2, '0') + ':';
+    for (const minutes of ['00', '30']) select.add(new Option(prefix + minutes));
+  }
+  field.before(select);
+  field.type = 'text';
+  field.inputMode = 'numeric';
+  field.pattern = timePattern.source;
+  field.maxLength = 5;
+  field.placeholder = '例如 15:35 或 1535';
+  field.title = '请输入 24 小时制时间，例如 15:35 或 1535';
+
+  function updateMode() {
+    const manual = select.value === 'manual';
+    field.hidden = !manual;
+    field.required = manual;
+    select.required = !manual;
+    label.htmlFor = manual ? field.id : select.id;
+  }
+
+  function sync() {
+    const time = formatTime(field.value);
+    field.value = time;
+    select.value = !time || /:(00|30)$/.test(time) ? time : 'manual';
+    updateMode();
+  }
+
+  select.addEventListener('change', () => {
+    const manual = select.value === 'manual';
+    if (!manual) field.value = select.value;
+    updateMode();
+    if (manual) {
+      field.focus();
+      field.select();
+    }
+    changed();
+  });
+  field.addEventListener('change', () => {
+    const time = formatTime(field.value);
+    if (time) field.value = time;
+  });
+  sync();
+  return { select, sync };
 }
 
 function showPhoto(data, label) {
@@ -99,6 +162,7 @@ function populate(data, sourcePhoto) {
     if (field.type === 'radio') field.checked = field.value === value;
     else field.value = field.maxLength > 0 ? value.slice(0, field.maxLength) : value;
   }
+  for (const picker of timePickers) picker.sync();
   byId('photo').value = '';
   ++photoEpoch;
   const message = sourcePhoto ? '已从审批表载入报告人照片' : '审批表里未识别到报告人照片，请上传 JPG、PNG 或 WebP。';
@@ -418,7 +482,8 @@ async function copyDraft() {
 form.addEventListener('input', changed);
 form.addEventListener('submit', generate);
 form.addEventListener('invalid', () => {
-  const labels = inputs.filter(field => !field.validity.valid)
+  const fields = [...inputs, ...timePickers.map(picker => picker.select)];
+  const labels = fields.filter(field => !field.validity.valid)
     .map(field => field.labels?.[0]?.textContent.trim()).filter(Boolean);
   const unique = [...new Set(labels)];
   if (unique.length) setStatus('请检查这些字段：' + unique.join('、') + '。');

@@ -33,6 +33,7 @@
             <div class="actions">
               <label class="button primary" for="approval-pdf" tabindex="0" id="approval-button">上传审批表 PDF</label>
               <input class="visually-hidden" type="file" id="approval-pdf" accept="application/pdf,.pdf" tabindex="-1">
+              <button class="button quiet" type="button" id="retry-approval" hidden>重试读取审批表</button>
             </div>
             <p id="approval-status" class="notice" role="status" hidden></p>
             <p id="approval-prefill" class="gate-help" hidden></p>
@@ -154,6 +155,6 @@
       <button class="button primary" autofocus>我知道了</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=1.0-campus"></script>
+  <script type="module" src="./app.js?v=1.0.1"></script>
 </body>
 </html>

@@ -44,7 +44,7 @@ export function wrap(value, size, width, measure) {
       if (!line && next === ' ') continue;
       if (line && measure(line + next, size) > width) {
         const prior = line.trimEnd();
-        const last = Array.from(prior).at(-1);
+        const last = Array.from(prior).pop();
         if (invalidStart.test(next) || invalidEnd.test(last)) {
           const trailingWord = !invalidEnd.test(last) && prior.match(/[\x21-\x7eÀ-ɏ]+$/u)?.[0];
           const tail = trailingWord || last;

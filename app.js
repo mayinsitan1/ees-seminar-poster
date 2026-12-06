@@ -1,5 +1,5 @@
-import { PAGE, PAPER, makePoster, getFont, exportPoster } from './poster.js?v=20261206-flow';
-import { verifyApproval, compareApproval } from './approval.js?v=20261206-flow';
+import { PAGE, PAPER, makePoster, getFont, exportPoster } from './poster.js?v=1.0.1';
+import { verifyApproval, compareApproval } from './approval.js?v=1.0.1';
 
 const form = document.querySelector('#poster-form');
 const byId = id => document.getElementById(id);
@@ -23,6 +23,7 @@ let frame;
 let photoEpoch = 0;
 let approval;
 let approvalEpoch = 0;
+let approvalToRetry;
 let pendingDraft;
 let manualPoster = false;
 let submitted = false;
@@ -80,17 +81,16 @@ function showPhoto(data, label) {
   byId('remove-photo').hidden = !data;
 }
 
-function populate(data) {
+function populate(data, sourcePhoto) {
   for (const field of inputs) {
     const entry = data[field.name];
     const value = typeof entry === 'string' ? entry : defaults[field.name] || '';
     if (field.type === 'radio') field.checked = field.value === value;
-    else if (field.name === 'paper') field.value = Object.hasOwn(PAPER, value) ? value : 'A1';
+    else if (field.name === 'paper') field.value = Object.prototype.hasOwnProperty.call(PAPER, value) ? value : 'A1';
     else field.value = field.maxLength > 0 ? value.slice(0, field.maxLength) : value;
   }
   byId('photo').value = '';
   ++photoEpoch;
-  const sourcePhoto = approval?.photo || '';
   const message = sourcePhoto ? '已从审批表载入报告人照片' : '审批表里未识别到报告人照片，请上传 JPG、PNG 或 WebP。';
   showPhoto(sourcePhoto, message);
   changed();
@@ -359,8 +359,32 @@ function gateStatus(message, ok = false) {
   box.dataset.ok = String(ok);
 }
 
+function readApprovalFile(file) {
+  if (file.size > 16 * 1024 * 1024) throw new Error('审批表文件超过 16 MB，请上传系统导出的原始 PDF。');
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    const failed = () => reject(new Error('无法从设备读取该文件。请先将审批表保存到手机的「文件」中，再重新选择。'));
+    reader.onerror = failed;
+    reader.onabort = failed;
+    reader.onload = () => {
+      if (!(reader.result instanceof ArrayBuffer)) {
+        failed();
+        return;
+      }
+      const bytes = new Uint8Array(reader.result);
+      const signature = new TextDecoder().decode(bytes.subarray(0, 1024));
+      if (signature.includes('%PDF-')) resolve(bytes);
+      else reject(new Error('文件内容无法识别为 PDF。请重新下载学校系统导出的审批表原件。'));
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
 async function acceptApproval(file) {
   const attempt = ++approvalEpoch;
+  const retry = byId('retry-approval');
+  retry.hidden = true;
+  approvalToRetry = undefined;
   approval = undefined;
   manualPoster = false;
   submitted = false;
@@ -371,19 +395,16 @@ async function acceptApproval(file) {
   changed();
   gateStatus('正在读取审批表…');
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (bytes.length > 16 * 1024 * 1024) throw new Error('审批表文件超过 16 MB，请上传学校系统原始 PDF。');
-    const verified = await verifyApproval(bytes);
+    const verified = await verifyApproval(await readApprovalFile(file));
     if (attempt !== approvalEpoch) return;
-    approval = verified;
     const approvedFields = Object.fromEntries(Object.entries(verified.fields).filter(([, value]) => value));
     const [date] = verified.dates;
     const reportDate = date?.[0] ? date.map((part, i) => String(part).padStart(i === 0 ? 4 : 2, '0')).join('-') : '';
     const [startTime = '', endTime = ''] = verified.clocks;
-    const currentDraft = pendingDraft;
+    populate({ ...defaults, ...approvedFields, reportDate, startTime, endTime, ...pendingDraft }, verified.photo);
     pendingDraft = undefined;
+    approval = verified;
     updateWorkflow(true);
-    populate({ ...defaults, ...approvedFields, reportDate, startTime, endTime, ...currentDraft });
     preparePoster();
     const summary = byId('approval-prefill');
     const parts = ['已自动填入审批表里的可识别字段，请补充空白项。'];
@@ -395,9 +416,15 @@ async function acceptApproval(file) {
     gateStatus('已识别审批完成字样' + (verified.serial ? '，流水号 ' + verified.serial : '') + '。', true);
   } catch (error) {
     if (attempt !== approvalEpoch) return;
+    approval = undefined;
+    updateWorkflow();
     const message = error.message && /[\u4e00-\u9fff]/.test(error.message)
-      ? error.message : '无法读取此 PDF，请上传学校系统导出的完整审批表。';
+      ? error.message : '当前浏览器无法完成审批表读取。请尝试用系统浏览器打开此网页。';
     gateStatus(message);
+    if (error.name === 'PdfReaderUnavailableError') {
+      approvalToRetry = file;
+      retry.hidden = false;
+    }
     if (error.name === 'ApprovalIncompleteError') {
       const dialog = byId('approval-incomplete');
       if (typeof dialog.showModal !== 'function') window.alert(message);
@@ -408,6 +435,10 @@ async function acceptApproval(file) {
 }
 
 confirmApplication.addEventListener('change', () => updateWorkflow(true));
+
+byId('retry-approval').addEventListener('click', () => {
+  if (approvalToRetry && confirmApplication.checked) acceptApproval(approvalToRetry);
+});
 
 byId('manual-poster').addEventListener('click', event => {
   if (!approvalStepComplete()) return;

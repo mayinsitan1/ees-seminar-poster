@@ -190,12 +190,46 @@ async function readPhoto(page, cell, { OPS, Util }) {
   }
 }
 
+let readerPromise;
+let readerVersion = 0;
+
+function readerUnavailable(cause) {
+  const error = new Error('PDF 读取组件加载失败。请点击「重试读取审批表」；如果仍失败，请用系统浏览器打开此网页。', { cause });
+  error.name = 'PdfReaderUnavailableError';
+  return error;
+}
+
+function loadReader() {
+  if (!readerPromise) {
+    const version = '1.0.1-' + readerVersion++;
+    const readerUrl = new URL('./assets/pdf-reader.mjs?v=' + version, import.meta.url);
+    readerPromise = import(readerUrl.href).then(pdfjs => {
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL('./assets/pdf-reader-worker.mjs?v=' + version, import.meta.url).href;
+      return pdfjs;
+    }).catch(error => {
+      readerPromise = undefined;
+      throw readerUnavailable(error);
+    });
+  }
+  return readerPromise;
+}
+
 export async function verifyApproval(bytes) {
-  const pdfjs = await import('./assets/pdf-reader.mjs');
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL('./assets/pdf-reader-worker.mjs', import.meta.url).href;
+  const pdfjs = await loadReader();
   const task = pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
   try {
-    const doc = await task.promise;
+    let doc;
+    try {
+      doc = await task.promise;
+    } catch (error) {
+      if (error.name === 'PasswordException') throw new Error('此 PDF 受密码保护。请使用学校系统直接导出的审批表 PDF。');
+      if (error.name === 'InvalidPDFException') throw new Error('此 PDF 无法解析，文件可能未下载完整。请从学校系统重新下载审批表。');
+      if (/worker|network|loading|fetch|module/i.test(error.message || '')) {
+        readerPromise = undefined;
+        throw readerUnavailable(error);
+      }
+      throw error;
+    }
     if (doc.numPages > 12) throw new Error('审批表超过 12 页，请上传系统导出的审批表 PDF。');
     const pages = [];
     for (let i = 1; i <= doc.numPages; i++) {
@@ -215,7 +249,7 @@ export async function verifyApproval(bytes) {
     }
     return { ...approval, bytes, photo };
   } finally {
-    await task.destroy();
+    await task.destroy().catch(error => console.warn('PDF 读取组件清理失败', error));
   }
 }
 

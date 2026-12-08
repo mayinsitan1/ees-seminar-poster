@@ -6,7 +6,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system
 h1,h2,p{margin:0}
 h1{font-size:clamp(1.8rem,3.7vw,3.3rem);font-weight:680;letter-spacing:-.055em;line-height:1.16;margin:0}
 h1 span{display:inline-block;margin-left:.32em;font-weight:420}
-.masthead-guide{display:inline-flex;align-items:center;min-height:36px;margin-top:5px;color:var(--deep);font-weight:650;text-underline-offset:3px}
 .masthead-hint{margin:5px 0 0;color:var(--muted);font-size:.9rem}
 .release-label{margin-bottom:1px;color:var(--deep);font-size:.875rem;font-weight:650;white-space:nowrap}
 h2{font-size:1.1rem;line-height:1.3}
@@ -72,9 +71,8 @@ button:disabled{opacity:.55;cursor:wait}
 
 .workflow-wrap{max-width:1300px;margin:0 auto;padding:18px 24px 38px}
 .workflow{margin:0}
-.guide-wrap{max-width:780px}
-.guide-card{gap:22px;padding:clamp(18px,4vw,32px)}
-.guide-card section{display:grid;gap:6px}
+.guide-card section{display:grid;gap:4px}
+.guide-card h3{margin:0;font-size:1rem}
 .stages{display:grid;gap:26px;list-style:none;margin:0;padding:0}
 .stage{position:relative;min-width:0;padding:16px;border:1px solid #9cbbae;border-radius:8px;background:#f7faf6}
 .stage[data-state="locked"]{border-color:#d8deda;background:#eaecea;color:#64706a}

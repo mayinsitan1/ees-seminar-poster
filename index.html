@@ -80,7 +80,9 @@
                     </fieldset>
                     <div>
                       <label>第几讲 <input name="issue" inputmode="numeric" pattern="[1-9][0-9]{0,3}" maxlength="4" placeholder="例如 123" title="请输入 1 到 9999 的整数" aria-describedby="issue-help" required></label>
-                      <p class="field-help" id="issue-help">参考生态学院公众号发布的上一期生态与进化系列讲座。</p>
+                      <p class="field-help" id="issue-help">
+                        <a href="https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzU2NTkyNzQ2Mg==&amp;action=getalbum&amp;album_id=2141251254260400130#wechat_redirect" target="_blank" rel="noopener">查看学院公众号讲座合集</a><span id="issue-suggestion" hidden>。按<a id="issue-source" target="_blank" rel="noopener"></a>，本次建议填第 <span id="issue-next"></span> 讲，可修改。</span>
+                      </p>
                     </div>
                     <label class="wide">报告题目 <textarea name="title" rows="2" maxlength="260" required></textarea></label>
                   </div>
@@ -192,7 +194,7 @@
     } else {
       const app = document.createElement('script');
       app.type = 'module';
-      app.src = './app.js?v=1.0.12';
+      app.src = './app.js?v=1.0.13';
       document.head.append(app);
     }
   </script>

@@ -658,6 +658,19 @@ byId('share').addEventListener('click', async () => {
 byId('continue').addEventListener('click', copyDraft);
 byId('retry-assets').addEventListener('click', preparePoster);
 
+const reviewEmail = byId('review-email');
+const reviewSubject = '生态与进化系列讲座海报审核';
+const reviewBody = [
+  '杨弦老师、姚宇鹏老师，您好！',
+  '',
+  '随信附上本次生态与进化系列讲座的海报和审批表，烦请两位老师审核。',
+  '请杨弦老师重点审核主讲人和主持人的身份及讲座内容。',
+  '请姚宇鹏老师重点审核讲座期数和海报排版。',
+  '',
+  '谢谢！',
+].join('\r\n');
+reviewEmail.href += '?subject=' + encodeURIComponent(reviewSubject) + '&body=' + encodeURIComponent(reviewBody);
+
 if (location.hash.startsWith('#draft=')) {
   try {
     const decoded = Uint8Array.from(atob(location.hash.slice(7)), c => c.charCodeAt(0));

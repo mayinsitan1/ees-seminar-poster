@@ -105,5 +105,4 @@ dialog form{display:flex;justify-content:flex-end}
   .workflow-wrap{padding:12px 11px 26px}
   .stage{padding:13px}
 }
-.recipient{white-space:nowrap}
 #photo-label[data-missing="true"]{color:#694218}

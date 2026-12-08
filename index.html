@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f5ef">
   <meta name="description" content="制作中山大学生态与进化系列讲座 Alpha 和 Beta 的矢量 PDF 海报。">
   <title>生态与进化系列讲座申报及信息发布助手</title>
-  <link rel="stylesheet" href="./style.css?v=1.0.9">
+  <link rel="stylesheet" href="./style.css?v=1.0.10">
 </head>
 <body>
   <header class="masthead">
@@ -154,7 +154,7 @@
         <li class="stage" id="step-4" data-state="locked">
           <h3><span class="step-number" aria-hidden="true">4</span>提交发布材料</h3>
           <div class="step-body" hidden>
-            <p>请将包含海报和审批表的 PDF 发给学术交流中心的老师（杨弦、马子龙、陈怀海、梁丹、李浩森、马亮）进行学术审核。随后由学术交流中心转发给<a class="recipient" href="mailto:yaoyp3@mail.sysu.edu.cn">姚宇鹏老师</a>审核发布。</p>
+            <p>请将包含海报和审批表的 PDF 发给杨弦老师和姚宇鹏老师审核。两位老师均审核通过后，方可在学院公众号发布。</p>
             <div id="result" class="result" hidden>
               <p id="success" role="status">PDF 已生成</p>
               <div class="actions">
@@ -165,6 +165,10 @@
               <p id="wechat-help" hidden>微信里可先试「保存或分享 PDF」，也可点「预览 PDF」使用系统保存菜单。如果仍打不开，可复制文字草稿链接，在系统浏览器中重新生成。</p>
               <button type="button" id="continue" class="text-button" hidden>复制文字草稿链接</button>
             </div>
+            <div class="actions">
+              <a id="review-email" class="button primary" href="mailto:yangx376@mail.sysu.edu.cn,yaoyp3@mail.sysu.edu.cn">发邮件给两位老师</a>
+            </div>
+            <p>打开预填邮件后，请添加 PDF 附件。发送后，建议通过微信联系两位老师。</p>
           </div>
         </li>
       </ol>
@@ -188,7 +192,7 @@
     } else {
       const app = document.createElement('script');
       app.type = 'module';
-      app.src = './app.js?v=1.0.11';
+      app.src = './app.js?v=1.0.12';
       document.head.append(app);
     }
   </script>

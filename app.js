@@ -278,33 +278,6 @@ async function fetchAsset(path, method, timeout = mobileLayout ? 90000 : 45000) 
   }
 }
 
-async function suggestLectureNumber(attempt) {
-  const issue = form.elements.issue;
-  let edited = false;
-  const recordEdit = () => { edited = true; };
-  issue.addEventListener('input', recordEdit, { once: true });
-  try {
-    const { latest, url } = await fetchAsset('lecture-number.json', 'json', 5000);
-    if (attempt !== approvalEpoch || !Number.isInteger(latest) || latest < 1 || latest >= 9999) return;
-    const article = new URL(url);
-    if (article.origin !== 'https://mp.weixin.qq.com') return;
-    const next = String(latest + 1);
-    const source = byId('issue-source');
-    source.href = article.href;
-    source.textContent = '第 ' + latest + ' 讲的公众号预告';
-    byId('issue-next').textContent = next;
-    byId('issue-suggestion').hidden = false;
-    if (!edited && !issue.value) {
-      issue.value = next;
-      changed();
-    }
-  } catch {
-    // The form still accepts a manually entered lecture number.
-  } finally {
-    issue.removeEventListener('input', recordEdit);
-  }
-}
-
 function loadScript(filename) {
   if (scriptLoads.has(filename)) return scriptLoads.get(filename);
   const loading = new Promise((resolve, reject) => {
@@ -595,7 +568,6 @@ async function acceptApproval(file) {
   approvalToRetry = undefined;
   approval = undefined;
   manualPoster = false;
-  byId('issue-suggestion').hidden = true;
   byId('manual-poster').hidden = false;
   byId('approval-prefill').hidden = true;
   byId('approval-button').textContent = '更换审批表 PDF';
@@ -621,7 +593,6 @@ async function acceptApproval(file) {
     summary.textContent = parts.join(' ');
     summary.hidden = false;
     gateStatus('已找到「主办单位终审意见」栏' + (verified.serial ? '，流水号 ' + verified.serial : '') + '。', true);
-    suggestLectureNumber(attempt);
   } catch (error) {
     if (attempt !== approvalEpoch) return;
     approval = undefined;

@@ -24,7 +24,6 @@ python3 -m http.server 8000 --bind 127.0.0.1
 | USC 审批表识别、信息提取与核对 | `approval.js` |
 | 海报和三页 PDF 的排版 | `poster.js` |
 | 字体、标识和 Alpha／Beta 空白模板 | `assets/` |
-| 公众号讲次同步和建议值 | `scripts/sync-lecture-number.py`、`assets/lecture-number.json` |
 
 ## 协作与发布
 
@@ -35,5 +34,3 @@ python3 -m http.server 8000 --bind 127.0.0.1
 > 请先阅读 README，在新分支修改申报说明。用本地网页检查手机和电脑布局，再提交 Pull Request 供我确认。
 
 GitHub Pages 从 `main` 分支的根目录发布。合并后可在 Actions 查看部署状态，再打开正式网址核对效果。测试审批表读取和 PDF 下载时，请使用脱敏样本。
-
-GitHub Actions 每天两次检查学院公众号合集和中大新闻网收录的讲座预告。表单在讲次为空时建议填写最近查到的讲次加一。遇到新预告时，也可以在 Actions 手动运行 **Refresh suggested lecture number**。
